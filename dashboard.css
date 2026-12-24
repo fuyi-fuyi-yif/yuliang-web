@@ -201,3 +201,6 @@ body:has(#backupDialog[open]){overflow:hidden}
 .settingsTabs{display:grid;grid-template-columns:1.3fr 1fr;background:#e1ebe4;gap:4px;padding:4px;border-radius:14px;margin-bottom:10px}
 .settingsTabs button{font-size:14px;min-height:40px;padding:6px 2px;background:transparent;border:none}
 .settingsTabs [aria-pressed=true]{background:white;color:var(--pine);font-weight:650;box-shadow:0 1px 3px #153a3114}
+#annualDetail:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+#annualDetail button{font-size:13px;background:#e2f2e9;color:var(--pine);padding:8px 10px}
+#annualDetail .feeRecord{grid-column:1/-1;text-align:left;border:none;background:#f4f7f5}

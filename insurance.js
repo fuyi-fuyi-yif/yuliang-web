@@ -37,6 +37,7 @@ export function insurance(data,tx,end){
 export function coverType(t){
   const name=(t.merchant||"").trim();
   if(/检查|体检/.test(name))return '';
+  if(t.category==='taxInsurance')return '减税保险';
   if(t.category==='pension'&&/保险|保费/.test(name))return '减税保险';
   if(t.category==='premiumMedical')return '医疗险';
   if(t.category==='criticalIllness')return '重疾险';

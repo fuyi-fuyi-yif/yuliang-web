@@ -34,3 +34,36 @@ test('年度缴清标记跨月保留，具体年费不再重复占日常预算',
   assert.deepEqual(result.annual.filter(row=>row.confirmed).map(row=>row.id),['annuity','pension']);
   assert(!result.annual.some(row=>row.id==='spotify'));
 });
+
+test('仅确认年度缴清时不把预算当作实付，次年不继承缴清状态',()=>{
+  const completedFees={property:true,bilibili:true,taobao:true,ximalaya:true};
+  const fees=Object.keys(completedFees).map(id=>({id,annual:5000,period:'annual'}));
+  const book={plans:{2026:{categories:fees,completedFees},2027:{categories:fees}},transactions:[]};
+  for(const month of ['2026-12','2027-01']){
+    const {annual}=splitCategories(book,month,fees);
+    for(const {id} of fees){
+      const row=annual.find(item=>item.id===id);
+      assert.ok(row,id);
+      assert.equal(row.paid,0,id);
+      assert.equal(row.monthly,0,id);
+      if(month==='2026-12')assert.equal(row.complete,true,id);
+      else assert.ok(!row.complete,id);
+    }
+  }
+});
+
+test('年度方块按真实流水更新，退款抵销，删除后回到原先手工确认',()=>{
+  const fees=[{id:'property',annual:5000}];
+  const book={plans:{2026:{categories:fees,completedFees:{property:true}}},transactions:[]};
+  const row=()=>splitCategories(book,'2026-12',fees).annual[0];
+  const t={date:'2026-01-01',kind:'expense',category:'property',amount:5000};
+  book.transactions.push(t);
+  assert.equal(row().paid,5000);
+  t.amount=4000;
+  assert.equal(row().paid,4000);
+  book.transactions.push({...t,kind:'refund'});
+  assert.equal(row().paid,0);
+  assert.ok(!row().complete);
+  book.transactions=[];
+  assert.ok(row().complete);
+});

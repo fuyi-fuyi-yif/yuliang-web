@@ -8,6 +8,7 @@ const details={
 export const defaults={
   ...details,
   clothes:'衣物鞋袜',utilities:'水电燃气',subscriptions:'会员订阅',
+  property:'物业费',heat:'采暖费',pension:'个人养老金',taxInsurance:'减税保险',
   premiumMedical:'高端医疗险',criticalIllness:'重疾险',...policies
 };
 const families={
@@ -18,6 +19,8 @@ const families={
 const aliases=new Map(Object.entries(families).flatMap(([id,items])=>items.map(item=>[item,id])));
 export const typeOf=id=>aliases.get(id)??id;
 export function matches(t,key,sub=""){
+  if(key===':insurance'&&sub==='taxInsurance')return coverType(t)==='减税保险';
+  if(key==='pension'&&coverType(t)==='减税保险')return false;
   if(key===':insurance'&&sub==='criticalIllness')return coverType(t)==='重疾险';
   if(sub&&sub!==t.category)return false;
   if(key===':insurance')return insurancePayment(t);
@@ -47,7 +50,7 @@ export const sections={
   ':daily':['日常生活','food','weekday','weekend','transport','supplies','haircut'],
   ':housing':['住房与家居','mortgage','property','heat','home','telecom'],
   ':health':['健康与休闲','gym','medical','travel'],
-  ':insurance':['保险与年金','criticalIllness','premiumMedical',...Object.keys(policies)],
+  ':insurance':['保险与年金','criticalIllness','premiumMedical','taxInsurance',...Object.keys(policies)],
   ':trades':['证券投资',...Object.keys(trading)]
 };
 export function sectionOf(id){

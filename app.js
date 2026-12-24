@@ -1,5 +1,5 @@
 import {setupBudget} from './budget.js';
-import {splitCategories,paymentStatus} from './obligations.js';
+import {splitCategories,paymentStatus,feeEntries} from './obligations.js';
 import {calendar} from './calendar.js';
 import {icon,badge,dashboard} from './dashboard.js';
 import {broker,trading} from './broker.js';
@@ -35,7 +35,6 @@ function populateSub(select,key,year,value='',filter=false){
     return;
   }
   const items=subOptions(state.plans[year]?.categories??[],key);
-  if(filter&&key===':insurance')items.push({id:'pension',name:'减税保险'});
   const required=!filter&&Object.hasOwn(sections,key);
   select.replaceChildren(new Option(filter?'全部细项':required?'请选择细项':'不细分',''),
     ...items.map(c=>new Option(c.name,c.id)));
@@ -99,7 +98,26 @@ function renderObligations(annual,loan,year){
       const open=button.getAttribute('aria-expanded')==='false';
       for(const other of panel.children)other.setAttribute('aria-expanded','false');
       button.setAttribute('aria-expanded',String(open));
-      detail.textContent=description;
+      detail.replaceChildren();
+      if(open){
+        const title=document.createElement('strong'),add=document.createElement('button');
+        title.textContent=description;
+        add.type='button';
+        add.textContent='＋ 记一笔';
+        add.onclick=()=>{
+          const month=$('#month').value;
+          openEntry(null,row.id==='tax'?'taxInsurance':row.id,month);
+        };
+        detail.append(title,add);
+        for(const item of feeEntries(state,year,row.id).sort((a,b)=>b.date.localeCompare(a.date))){
+          const edit=document.createElement('button');
+          edit.type='button';
+          edit.className='feeRecord';
+          edit.textContent=item.date.slice(5)+' · '+(item.kind==='refund'?'退款 ':'')+'¥'+money(item.amount)+'　编辑 ›';
+          edit.onclick=()=>openEntry(item.id);
+          detail.append(edit);
+        }
+      }
       detail.hidden=!open;
     };
     panel.append(button);
@@ -182,7 +200,7 @@ function tradeForm(){
   previewTrade();
 }
 $('#entry').addEventListener('input',previewTrade);
-function openEntry(id){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category:'free'};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';f.elements.unitPrice.value=t.unitPrice?t.unitPrice/100:'';setEntryType(t.category);$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';$('#editor').showModal();fitEditor();f.scrollTop=0;}
+function openEntry(id,category="free",month=""){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:month?(today().startsWith(month)?today():month+'-01'):!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';f.elements.unitPrice.value=t.unitPrice?t.unitPrice/100:'';setEntryType(coverType(t)==='减税保险'?'taxInsurance':t.category);if(month&&!today().startsWith(month))f.elements.date.value='';$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';$('#editor').showModal();fitEditor();f.scrollTop=0;}
 function fitEditor(){
   const dialog=$('#editor'),view=window.visualViewport;
   if(!dialog.open||!view)return;
@@ -246,7 +264,7 @@ for(const b of document.querySelectorAll('[data-policy]'))b.onclick=()=>{
 
 };
 $('#close').onclick=()=>$('#editor').close();$('#categories').onclick=e=>{const c=e.target.closest('[data-category]');if(c){filterBy(sectionOf(c.dataset.category),c.dataset.category);tab('list');}};$('#transactions').onclick=e=>{const t=e.target.closest('[data-id]');if(t)openEntry(t.dataset.id);};for(const id of ['categories','transactions'])$('#'+id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click();}};
-$('#entry').elements.date.onchange=e=>{const select=$('#entry').elements.category,previous=$('#entry').elements.subType.value||select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));setEntryType(previous);};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:editing?.category===(f.get('subType')||f.get('category'))?editing.merchant:e.target.elements[f.get('subType')?'subType':'category'].selectedOptions[0].textContent.slice(0,200),amount:cents(f.get('amount')),category:f.get('subType')||f.get('category'),kind:f.get('kind'),note:f.get('note')};if(t.category!=='cmbFunding')delete t.settledShares;
+$('#entry').elements.date.onchange=e=>{if(!e.target.value)return;const select=$('#entry').elements.category,previous=$('#entry').elements.subType.value||select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));setEntryType(previous);};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:editing?.category===(f.get('subType')||f.get('category'))?editing.merchant:e.target.elements[f.get('subType')?'subType':'category'].selectedOptions[0].textContent.slice(0,200),amount:cents(f.get('amount')),category:f.get('subType')||f.get('category'),kind:f.get('kind'),note:f.get('note')};if(t.category!=='cmbFunding')delete t.settledShares;
 if(t.category!=='cmbTrade')delete t.unitPrice;
 if(Object.hasOwn(trading,t.category)){
   t.kind='transfer';

@@ -21,7 +21,7 @@ export function annualRows(state,month){
   }
   for(const id of Object.keys(annualNames)){
     if(id==='spotify')continue; // 已停订，只有当年出现实际流水时才展示。
-    if(categories.some(c=>c.id===id&&c.annual>0))add(id);
+    if(state.plans[year]?.completedFees?.[id]===true||categories.some(c=>c.id===id&&c.annual>0))add(id);
   }
   for(const t of state.transactions){
     if(!t.date.startsWith(year+'-')||t.kind==='transfer'||
