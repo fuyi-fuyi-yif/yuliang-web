@@ -1,3 +1,4 @@
+import {brokerView,broker} from './broker.js';
 import {insurance,premiums} from './insurance.js';
 import {balances,spending} from './balances.js';
 import {fetchPrices} from './market.js';
@@ -6,7 +7,7 @@ import {cents,money,today} from './core.js';
 
 const groups = [
   ['现金与其他资产',{cash:'现金及存款',other:'理财及其他金融资产',home:'房产估值'}],
-  ['股票 · 备用报价',{cn:'招商银行（股）',cnPrice:'每股价格（元）',us:'美光（股）',usPrice:'每股价格（美元）',fx:'美元兑人民币汇率'}],
+  ['股票 · 备用报价',{cn:'期初招行股数',cnPrice:'每股价格（元）',us:'美光（股）',usPrice:'每股价格（美元）',fx:'美元兑人民币汇率'}],
   ['保险与年金',{paid:'期初年金已缴合计',aiaPaid:'其中友邦（选填）',value:'年金现金价值合计',protection:'其他保单现金价值'}],
   ['负债',{card:'信用卡待还',loan:'个人借款',mortgage:'房贷剩余本金',debt:'其他负债'}]
 ];
@@ -41,7 +42,7 @@ export function calculate(snapshot,tx=[]) {
   ],loans:[['信用卡待还',a.card],['个人借款',a.loan],['房贷剩余本金',a.mortgage],['其他负债',a.debt]],paid:policy.paid,policy};
 }
 
-export async function setupAssets(read,save,getTx){
+export async function setupAssets(read,save,getTx,getBasis){
   const el=id=>document.getElementById(id);
   const form=el('assetForm'), status=el('assetStatus');
   const date=el('assetDate');
@@ -62,13 +63,19 @@ export async function setupAssets(read,save,getTx){
     if(data.syncMarket!==false)for(const k in labels){
       if(cache[k])adjusted[k]=cache[k].value;
     }
+    for(const name of ['buyOffset','fundingOffset']){
+      if(data[name]!==undefined&&(!Number.isSafeInteger(data[name])||data[name]<0))throw Error('证券起算数据无效');
+    }
+    const account=brokerView(data,getTx(),getBasis(),today());
+    adjusted.cn=String(account.shares);
     const t=calculate(adjusted,getTx());
+    t.items.push(['证券账户余款',account.available]);
     const {mortgage,cash,adjustment}=balances(data,getTx(),today());
-    t.total+=adjustment;
+    t.total+=adjustment+account.available-account.debit;
     t.debt+=mortgage-t.loans[2][1];
-    t.items[0][1]=cash;t.loans[2][1]=mortgage;
+    t.items[0][1]=cash-account.debit;t.loans[2][1]=mortgage;
     t.net=t.total-t.debt;
-    return {...t,adjustment,adjusted};
+    return {...t,adjustment:adjustment-account.debit,adjusted,account};
   }
   async function refresh(){
     if(fetching||!current||current.syncMarket===false)return;
@@ -99,6 +106,18 @@ export async function setupAssets(read,save,getTx){
     el('editAssets').textContent=t?'更新资产':'录入资产';
     el('exportAssets').disabled=!t;
     if(!t) return;
+    const a=t.account;
+    const market=t.items[1][1];
+    el('brokerRows').innerHTML=[
+      ['累计转入',a.funded],['累计买入支出（含费用）',a.used],
+      ['证券账户余款',a.available],['招行市值 · '+a.shares+' 股',market],
+      ['证券账户合计',market+a.available]
+    ].map(line).join('');
+    el('brokerHint').textContent=[
+      '总资产仅计股票市值和证券余款。入金后另记买入，无需再加股数。',
+      !data.linkCash?'现金联动已关闭，请自行核对银行余额。':'',
+      a.available<0?'证券余款为负，请检查转入和买入记录。':''
+    ].join(' ');
     const p=t.policy;
     const rows=p.aia===null
       ?[['期初合计',p.initial],['大都会净缴费',p.changes.annuity],['友邦净缴费',p.changes.annuityAIA]]
@@ -172,6 +191,11 @@ export async function setupAssets(read,save,getTx){
     for(const k of ['syncMarket','linkCash','autoLoan'])next[k]=el(k).checked;
     const keepPremium=editing&&(editing.premiumStart||editing.date)===next.premiumStart&&editing.paid===next.paid;
     next.premiumOffset=keepPremium&&editing.premiumOffset||premiums(getTx(),next.premiumStart,next.premiumStart);
+    const same=editing?.date===next.date;
+    const atStart=getTx().filter(t=>t.date===next.date);
+    next.buyOffset=same&&editing.cn===next.cn?(editing.buyOffset||0):broker(atStart,null,next.date).added;
+    next.fundingOffset=same&&editing.cash===next.cash&&editing.linkCash?(editing.fundingOffset||0):
+      broker(atStart.filter(t=>!t.reconciled),null,next.date).funded;
     if(next.linkCash){
       const keep=editing?.linkCash&&editing.date===next.date&&editing.cash===next.cash;
       next.offset=keep&&Number.isSafeInteger(editing.offset)?editing.offset:spending(getTx(),next.date,next.date);
