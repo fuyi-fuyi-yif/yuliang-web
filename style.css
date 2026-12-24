@@ -13,3 +13,24 @@ body:has(#editor[open]){overflow:hidden}
 #editor .actions{margin-top:22px;justify-content:flex-end}
 #editor .actions .primary{min-width:120px;min-height:46px}
 @media(max-width:480px){#editor{inset:12px 0 auto;max-height:calc(100dvh - 24px);border-radius:20px;padding:18px}#editor .section-title{top:-18px}}
+
+nav button{padding:11px 3px;white-space:nowrap}
+nav button:last-child{flex:1.6}
+#assets{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#assets .hero{margin-bottom:16px;background:linear-gradient(118deg,#12483d,#216250)}
+#assets .big{font-size:clamp(25px,7.6vw,40px);letter-spacing:-.7px}
+#assets .hero-bottom{color:#c6d9ce;justify-content:flex-start;gap:16px 8%}
+#assets strong{display:block;color:white;font-size:clamp(15px,4vw,20px);margin-top:6px}
+#assets .button{margin:0}
+#assets h2{margin-top:0}
+#assets .actions>*{flex:1;text-align:center;padding:12px 4px}
+.asset-line{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:16px}
+#assetItems progress{width:100%;height:7px;border:0;display:block;margin-top:8px;accent-color:#307d69;border-radius:6px;overflow:hidden}
+#assetItems progress::-webkit-progress-bar{background:#edf1eb}
+#assetItems progress::-webkit-progress-value{background:#307d69;border-radius:6px}
+#assetLoans b{color:#984831}
+.asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.asset-grid label{margin:0;display:flex;flex-direction:column;justify-content:flex-end}
+#assetDate{min-width:0;max-width:100%;appearance:none}
+#assetPreview{background:#e9f3eb;border-radius:12px;padding:12px}
+#assetNotes:empty,#assetStatus:empty{display:none}
