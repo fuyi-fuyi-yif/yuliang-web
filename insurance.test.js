@@ -69,3 +69,14 @@ test('旧记录缺少友邦拆分时，两类年金仍计入总额', () => {
   assert.equal(paid, 15330);
   assert.equal(amount, 15330);
 });
+
+import {coverageTotals,insurancePayment} from './insurance.js';
+test('保障险逐项展示，不混入年金或将体检和个人养老金计作保费',()=>{
+ const tx=[
+   ['premiumMedical','医疗保险'],['premiumMedical','保险前检查'],['criticalIllness','重疾'],
+   ['criticalIllness','保险'],['pension','减税保险'],['pension','个人养老金'],['annuity','年金']
+ ].map(([category,merchant],i)=>({...entry(String(i),category,100),merchant}));
+ assert.deepEqual(coverageTotals(tx,'2025'),[['医疗险',100],['重疾险',100],['其他保险',100],['减税保险',100]]);
+ assert.equal(tx.filter(insurancePayment).length,5);
+ assert.equal(insurance(opening(),tx,end).paid,15100);
+});

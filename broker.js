@@ -7,6 +7,7 @@ export function validateBroker(book){
     new Date(b.date).toISOString().slice(0,10)!==b.date))throw Error('证券期初数据无效');
   for(const t of book.transactions){
     if(!Object.hasOwn(trading,t.category))continue;
+    if(t.settledShares!==undefined&&(!valid(t.settledShares)||!t.settledShares||t.category!=='cmbFunding'||!t.reconciled))throw Error('已对账股数无效');
     if(t.kind!=='transfer')throw Error('证券转入和买入须使用转账类型');
     if(t.category==='cmbBuy'&&(!valid(t.shares)||!t.shares||t.shares>999999999))throw Error('请填写买入股数（正整数）');
   }

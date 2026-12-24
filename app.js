@@ -7,7 +7,7 @@ import {setupCloud} from './cloud.js';
 import {blank,validate,cents,money,today,signed,rows,flexible} from './core.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let updateAssets, state,editing=null,busy=false;
-const msg=s=>$('#message').textContent=s;
+const msg=s=>{document.querySelector('#backupDialog').open?$('#backupMessage').textContent=s:$('#message').textContent=s;};
 const request=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
 async function openLedger(){const r=indexedDB.open('yuliang-ledger',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('ledger'))r.result.createObjectStore('ledger');};return request(r);}
 async function read(key){const db=await openLedger();try{return await new Promise((ok,no)=>{const tx=db.transaction('ledger');const r=tx.objectStore('ledger').get(key);tx.oncomplete=()=>ok(r.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error??Error('账本读取中断，请重试'));});}finally{db.close();}}
@@ -39,7 +39,7 @@ $('#thisMonth').hidden=month===today().slice(0,7);
 const funding=$('#monthlyFunding');
 funding.hidden=!monthly.funded&&!monthly.used;
 funding.textContent=['证券转入 ¥'+money(monthly.funded),monthly.used?'买入 ¥'+money(monthly.used):''].filter(Boolean).join(' · ');
-$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const r=rows(state,month);const free=r.filter(i=>!Object.hasOwn(policies,i.id));
+$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const r=rows(state,month);const free=r.filter(i=>!Object.hasOwn(policies,i.id)&&!['criticalIllness','premiumMedical'].includes(i.id));
 const hasFree=free.some(i=>i.id==='free'&&i.budget>0);
 $('#available').hidden=!hasFree;
 const remaining=flexible(free);
@@ -57,14 +57,14 @@ $('#categories').innerHTML=r.filter(i=>!spentOnly||tx.some(t=>t.category===i.id)
      (hasBudget?'<div class="track"><progress class="'+(over?'over':'')+'" max="100" value="'+ratio+'"></progress></div>':'')+
      '<div class="rowtop"><small>'+(i.shared?'跨月专项 ':Object.hasOwn(policies,i.id)?'年金 ':'')+(hasBudget?'额度 ¥'+money(i.budget):'')+'</small><small class="'+(over?'negative':'')+'">'+caption+'</small></div></div></div>';
  }).join('')||'<p class="empty">本月暂无匹配的分类</p>';
-$('#empty').textContent=state.transactions.length?'':'开始你的本地账本：记一笔，或在「预算与备份」导入旧账本。';const selected=$('#filter').value;$('#filter').innerHTML='<option value="">全部分类</option>'+catOptions(y);$('#filter').value=[...$('#filter').options].some(o=>o.value===selected)?selected:'';renderList();$('#year').textContent=y;const annuity=(p?.categories??[]).filter(c=>['annuity','annuityAIA'].includes(c.id)).reduce((a,c)=>a+c.annual,0);$('#savingsBreakdown').textContent=p?'年度储蓄目标 ¥'+money(p.savings+annuity)+'＝年金 ¥'+money(annuity)+'＋现金 ¥'+money(p.savings):'';$('#budget').elements.income.value=p?p.income/100:0;$('#budget').elements.savings.value=p?p.savings/100:0;$('#budgetItems').innerHTML=(p?.categories??[]).map(c=>`<div class="budgetrow" data-id="${esc(c.id)}"><label>分类名称<input class="catname" value="${esc(c.name)}" required></label><label>年度预算（元）<input class="catamount" inputmode="decimal" value="${c.annual/100}" required></label></div>`).join('');$('#remaining').hidden=!state.remainingPlan;$('#remainingItems').innerHTML=(state.remainingPlan?.items??[]).map(i=>`<label>${esc(i.name)}（元）<input data-id="${esc(i.id)}" value="${i.amount/100}" inputmode="decimal" required></label>`).join('');$('#pension').checked=state.remainingPlan?.pensionPaidThroughYear===true;}
+$('#empty').textContent=state.transactions.length?'':'点左上角「余量」导入旧账本，或直接记一笔。';const selected=$('#filter').value;$('#filter').innerHTML='<option value="">全部分类</option>'+catOptions(y);$('#filter').value=[...$('#filter').options].some(o=>o.value===selected)?selected:'';renderList();$('#year').textContent=y;const annuity=(p?.categories??[]).filter(c=>['annuity','annuityAIA'].includes(c.id)).reduce((a,c)=>a+c.annual,0);$('#savingsBreakdown').textContent=p?'年度储蓄目标 ¥'+money(p.savings+annuity)+'＝年金 ¥'+money(annuity)+'＋现金 ¥'+money(p.savings):'';$('#budget').elements.income.value=p?p.income/100:0;$('#budget').elements.savings.value=p?p.savings/100:0;$('#budgetItems').innerHTML=(p?.categories??[]).map(c=>`<div class="budgetrow" data-id="${esc(c.id)}"><label>分类名称<input class="catname" value="${esc(c.name)}" required></label><label>年度预算（元）<input class="catamount" inputmode="decimal" value="${c.annual/100}" required></label></div>`).join('');$('#remaining').hidden=!state.remainingPlan;$('#remainingItems').innerHTML=(state.remainingPlan?.items??[]).map(i=>`<label>${esc(i.name)}（元）<input data-id="${esc(i.id)}" value="${i.amount/100}" inputmode="decimal" required></label>`).join('');$('#pension').checked=state.remainingPlan?.pensionPaidThroughYear===true;}
 function renderList(){const month=$('#month').value,p=state.plans[month.slice(0,4)],q=$('#search').value.trim().toLowerCase(),cat=$('#filter').value;let date='';const results=state.transactions.filter(t=>t.date.startsWith(month)&&(!cat||cat===t.category)&&(!q||(t.merchant+' '+(t.note??'')).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
 if(listMonth!==month){
   listMonth=month;
   selectedDay=q||cat?'':month===today().slice(0,7)?today():results[0]?.date||month+'-01';
 }
 const visible=calendar(month,results,selectedDay);
-$('#transactions').innerHTML=visible.map(t=>{const head=!selectedDay&&t.date!==date?`<div class="datehead">${esc(t.date)}</div>`:'';date=t.date;return head+`<div class="tx ${t.kind}" role="button" tabindex="0" data-id="${esc(t.id)}">${badge(t.category)}<div><strong>${esc(t.merchant)}</strong><small>${esc(p?.categories.find(c=>c.id===t.category)?.name??'自由消费')} ${t.note?' · '+esc(t.note):''}</small></div><div class="amount">${t.kind==='refund'?'-':''}¥${money(t.amount)}<small>${{expense:'支出',refund:'退款',transfer:'转账'}[t.kind]}</small></div></div>`;}).join('')||'<p class="empty">暂无匹配记录</p>';}
+$('#transactions').innerHTML=visible.map(t=>{const head=!selectedDay&&t.date!==date?`<div class="datehead">${esc(t.date)}</div>`:'';date=t.date;return head+`<div class="tx ${t.kind}" role="button" tabindex="0" data-id="${esc(t.id)}">${badge(t.category)}<div><strong>${esc(t.merchant)}</strong>${t.category==='cmbFunding'&&t.settledShares?'<div class="tradeDetail">买入招商银行 '+esc(t.settledShares)+' 股</div>':t.category==='cmbBuy'?'<div class="tradeDetail">买入 '+esc(t.shares)+' 股</div>':''}<small>${esc(p?.categories.find(c=>c.id===t.category)?.name??'自由消费')} ${t.note?' · '+esc(t.note):''}</small></div><div class="amount">${t.kind==='refund'?'-':''}¥${money(t.amount)}<small>${{expense:'支出',refund:'退款',transfer:'转账'}[t.kind]}</small></div></div>`;}).join('')||'<p class="empty">暂无匹配记录</p>';}
 function tradeForm(){
   const f=$('#entry').elements,key=f.category.value,buy=key==='cmbBuy',trade=Object.hasOwn(trading,key);
   if(trade)f.kind.value='transfer';
@@ -132,7 +132,8 @@ for(const b of document.querySelectorAll('[data-policy]'))b.onclick=()=>{
   $('#entry').elements.merchant.value=policies[key];
 };
 $('#close').onclick=()=>$('#editor').close();$('#categories').onclick=e=>{const c=e.target.closest('[data-category]');if(c){$('#filter').value=c.dataset.category;$('#search').value='';tab('list');selectDate('');}};$('#transactions').onclick=e=>{const t=e.target.closest('[data-id]');if(t)openEntry(t.dataset.id);};for(const id of ['categories','transactions'])$('#'+id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click();}};
-$('#entry').elements.date.onchange=e=>{const select=$('#entry').elements.category,previous=select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));if([...select.options].some(o=>o.value===previous))select.value=previous;tradeForm();};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:f.get('merchant').trim(),amount:cents(f.get('amount')),category:f.get('category'),kind:f.get('kind'),note:f.get('note')};if(Object.hasOwn(trading,t.category)){
+$('#entry').elements.date.onchange=e=>{const select=$('#entry').elements.category,previous=select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));if([...select.options].some(o=>o.value===previous))select.value=previous;tradeForm();};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:f.get('merchant').trim(),amount:cents(f.get('amount')),category:f.get('category'),kind:f.get('kind'),note:f.get('note')};if(t.category!=='cmbFunding')delete t.settledShares;
+if(Object.hasOwn(trading,t.category)){
   t.kind='transfer';
   if(t.category==='cmbBuy'){
     if(!/^[1-9]\d{0,8}$/.test(f.get('shares')))throw Error('买入股数请填正整数');
@@ -150,7 +151,20 @@ $('#export').onclick=()=>download(state);$('#import').onchange=async e=>{try{con
 $('#undo').onclick=async()=>{try{const old=await read('previous');if(!old){msg('暂无可恢复副本');return;}if(confirm('恢复到上一次保存之前？当前版本也会保留为恢复副本。')){await commit(old);msg('已恢复上一次保存前的账本');}}catch(e){msg('恢复失败：'+e.message);}};
 $('#newCategory').onclick=()=>{const el=document.createElement('div');el.className='budgetrow';el.dataset.id=crypto.randomUUID();el.innerHTML='<label>分类名称<input class="catname" required></label><label>年度预算（元）<input class="catamount" value="0" inputmode="decimal" required></label>';$('#budgetItems').append(el);};$('#budget').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state),y=$('#month').value.slice(0,4),p=next.plans[y]??blank(y).plans[y];p.income=cents(e.target.elements.income.value);p.savings=cents(e.target.elements.savings.value);p.categories=[...document.querySelectorAll('.budgetrow')].map(el=>({...p.categories.find(c=>c.id===el.dataset.id),id:el.dataset.id,name:el.querySelector('.catname').value.trim(),annual:cents(el.querySelector('.catamount').value),period:p.categories.find(c=>c.id===el.dataset.id)?.period??'monthly',group:p.categories.find(c=>c.id===el.dataset.id)?.group??'日常',note:p.categories.find(c=>c.id===el.dataset.id)?.note??''}));next.plans[y]=p;await commit(next);msg('年度预算已保存');}catch(err){msg('保存失败：'+err.message);}};
 $('#remaining').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state);for(const input of document.querySelectorAll('#remainingItems input'))next.remainingPlan.items.find(i=>i.id===input.dataset.id).amount=cents(input.value);next.remainingPlan.pensionPaidThroughYear=$('#pension').checked;await commit(next);msg('年底计划已保存');}catch(err){msg(err.message);}};
-if(['#assets','#list','#overview','#settings'].includes(location.hash))tab(location.hash.slice(1));
+const backup=$('#backupDialog');
+$('#openBackup').onclick=()=>{
+  $('#backupMessage').textContent='';
+  backup.showModal();
+  backup.scrollTop=0;
+};
+$('#closeBackup').onclick=()=>backup.close();
+backup.onclick=e=>{
+  if(e.target!==backup)return;
+  const r=backup.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)backup.close();
+};
+if(location.hash==='#settings')$('#openBackup').click();
+if(['#assets','#list','#overview'].includes(location.hash))tab(location.hash.slice(1));
 setupAssets(read,saveMeta,()=>state.transactions,()=>state.cmbBasis).then(fn=>{updateAssets=fn;}).catch(e=>msg('资产读取失败：'+e.message));
 setupCloud({
   getLedger: () => state,
@@ -160,7 +174,7 @@ setupCloud({
 });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!$('#editor').open && $('#assetForm').hidden) location.reload();
+    if (!$('#editor').open && !backup.open && $('#assetForm').hidden) location.reload();
     else msg('新版已就绪，保存或关闭当前记录后重新打开页面即可更新。');
   });
   try {

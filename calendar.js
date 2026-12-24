@@ -1,5 +1,5 @@
 import {signed,money,today} from './core.js';
-import {policies} from './insurance.js';
+import {insurancePayment} from './insurance.js';
 export function monthGrid(month,rows){
   const first=new Date(month+'-01T00:00:00Z');
   const count=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
@@ -9,7 +9,7 @@ export function monthGrid(month,rows){
     const day=days[Number(t.date.slice(-2))-1];
     day.count++;
     if(t.kind==='transfer')day.transfers+=t.amount;
-    else if(Object.hasOwn(policies,t.category))day.insurance+=signed(t);
+    else if(insurancePayment(t))day.insurance+=signed(t);
     else day.spent+=signed(t);
   }
   return {days,offset:(first.getUTCDay()+6)%7};
@@ -30,7 +30,7 @@ export function calendar(month,rows,selected){
   const grid=el('days');
   grid.innerHTML='<span></span>'.repeat(offset)+days.map((d,i)=>{
     const text=d.spent?compact(d.spent):'';
-    const label=[d.date,'消费 '+money(d.spent)+' 元',d.insurance?'年金 '+money(d.insurance):'',d.transfers?'转账 '+money(d.transfers):''].join(' ');
+    const label=[d.date,'消费 '+money(d.spent)+' 元',d.insurance?'保费 '+money(d.insurance):'',d.transfers?'转账 '+money(d.transfers):''].join(' ');
     return '<button type="button" data-date="'+d.date+'" aria-label="'+label+'" aria-pressed="'+(d===day)+'" class="'+
       ['level'+heatLevel(d.spent),d.date===now?'now':'',d.spent<0?'credit':'',d.date>now?'later':''].join(' ')+'"><b>'+(i+1)+'</b><span>'+text+'</span><i>'+
       (d.insurance?'<em class="gold"></em>':'')+(d.transfers?'<em class="blue"></em>':'')+(d.count&&!d.insurance&&!d.transfers&&!d.spent?'<em></em>':'')+'</i></button>';
@@ -40,7 +40,7 @@ export function calendar(month,rows,selected){
   const sum=k=>focus.reduce((s,d)=>s+d[k],0);
   el('periodTitle').textContent=day?Number(month.slice(5))+'月'+Number(selected.slice(-2))+'日':'全月明细';
   el('periodTotal').textContent='消费 ¥'+money(sum('spent'));
-  el('listSummary').textContent=[visible.length+' 笔',sum('insurance')?'年金 ¥'+money(sum('insurance')):'',sum('transfers')?'转账 ¥'+money(sum('transfers')):''].filter(Boolean).join('  ·  ');
+  el('listSummary').textContent=[visible.length+' 笔',sum('insurance')?'保费 ¥'+money(sum('insurance')):'',sum('transfers')?'转账 ¥'+money(sum('transfers')):''].filter(Boolean).join('  ·  ');
   el('allDays').setAttribute('aria-pressed',String(!day));
   return visible;
 }

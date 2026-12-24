@@ -32,3 +32,25 @@ export function insurance(data,tx,end){
   const amount=actual?cents(data.value):Math.max(0,paid);
   return {paid,aia,met,amount,actual,changes,start,initial};
 }
+
+// 保障类缴费仅用于现金流展示，不并入年金估值。
+export function coverType(t){
+  const name=(t.merchant||"").trim();
+  if(/检查|体检/.test(name))return '';
+  if(t.category==='pension'&&/保险|保费/.test(name))return '减税保险';
+  if(t.category==='premiumMedical')return '医疗险';
+  if(t.category==='criticalIllness')return /重疾|重大疾病/.test(name)?'重疾险':'其他保险';
+  return '';
+}
+export function insurancePayment(t){
+  return Object.hasOwn(policies,t.category)||!!coverType(t);
+}
+export function coverageTotals(tx,year){
+  const totals=new Map();
+  for(const t of tx){
+    if(!t.date.startsWith(year+'-')||t.kind==='transfer')continue;
+    const label=coverType(t);
+    if(label)totals.set(label,(totals.get(label)||0)+signed(t));
+  }
+  return [...totals];
+}

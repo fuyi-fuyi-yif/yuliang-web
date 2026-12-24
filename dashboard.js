@@ -1,5 +1,5 @@
 import {money,signed} from './core.js';
-import {policies} from './insurance.js';
+import {insurancePayment} from './insurance.js';
 const paths={
   overview:'M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z',
   list:'M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6M9 12h5',
@@ -26,7 +26,7 @@ export function monthlySummary(tx,month){
   let premiums=0;
   for(const t of tx){
     if(!t.date.startsWith(month))continue;
-    if(Object.hasOwn(policies,t.category))premiums+=signed(t);
+    if(insurancePayment(t))premiums+=signed(t);
     else days[+t.date.slice(-2)-1]+=signed(t);
   }
   return {days,premiums,spent:days.reduce((a,b)=>a+b,0)};

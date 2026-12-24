@@ -1,6 +1,6 @@
 import {renderAllocation} from './allocation.js';
 import {brokerView,broker} from './broker.js';
-import {insurance,premiums} from './insurance.js';
+import {insurance,premiums,coverageTotals} from './insurance.js';
 import {balances,spending} from './balances.js';
 import {fetchPrices} from './market.js';
 import {renderTrend} from './trend.js';
@@ -97,13 +97,32 @@ export async function setupAssets(read,save,getTx,getBasis){
   }
   button.onclick=refresh;
   const line=([label,n])=>'<div class="asset-line"><span>'+label+'</span><b>'+yuan(n)+'</b></div>';
+  function showCover(){
+    const years=el('coverYear'),selected=years.value;
+    const tx=getTx();
+    const options=[...new Set([today().slice(0,4),...tx.map(t=>t.date.slice(0,4))])].sort().reverse();
+    years.replaceChildren(...options.map(y=>new Option(y+' 年',y)));
+    if(options.includes(selected))years.value=selected;
+    const year=years.value;
+    const cover=coverageTotals(tx,year);
+    const totalCover=cover.reduce((n,[,amount])=>n+amount,0);
+    const ann= premiums(tx,year+'-01-01',year+'-12-31');
+    const paid=ann.annuity+ann.annuityAIA;
+    const rows=[['大都会年金',ann.annuity],['友邦年金',ann.annuityAIA],...cover].filter(([,n])=>n!==0);
+    el('coverRows').innerHTML= rows.length? rows.map(line).join('')+
+      line(['保障缴费合计',totalCover])+line(['含年金已记缴费',totalCover+paid]):'<small>当年暂无保费记录</small>';
+  }
+  el('coverYear').onchange=showCover;
   function show(data){
     const t=data&&estimate(data);
     el('assetTotal').textContent=t?yuan(t.total):'待录入';
     el('assetNet').textContent=t?yuan(t.net):'—';
     el('assetDebt').textContent=t?yuan(t.debt):'—';
     el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'还没有资产快照';
-    el('assetDetails').hidden=!t;
+    for(const card of el('assetDetails').children)card.hidden=!t&&card.id!=='insuranceCard';
+    el('assetDetails').hidden=false;
+    showCover();
+    if(!t)el('policyInfo').textContent='仅列账本中的保费，导入资产快照后可查看历史累计年金。';
     el('editAssets').textContent=t?'更新资产':'录入资产';
     el('exportAssets').disabled=!t;
     if(!t) return;
@@ -130,7 +149,7 @@ export async function setupAssets(read,save,getTx,getBasis){
       '起算于 '+p.start+'。',
       p.actual?'按手填现金价值计入，缴费后请核对最新现金价值。':'按已缴保费估算，不代表退保可得金额。',
       data.linkCash?'缴费同步扣减现金，退款反向调整。':'现金联动已关闭。',
-      '医疗和重疾保费只计支出。',
+      '保障保费只计支出，不增加年金余额。',
       p.paid<0||p.aia<0||p.met<0?'退款超过已缴金额，请核对期初与分类。':''
     ].join('');
     const day=today();

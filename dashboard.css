@@ -146,3 +146,31 @@ em.blue{background:#639ade}
 #days button.credit span{font-size:clamp(9px,2.45vw,11px)}
 @media(max-width:360px){.calendar{margin-inline:-5px}}
 #assets .hero{background-image:linear-gradient(90deg,#103f38 30%,#103f3870 62%,transparent 80%),url('./vista.svg');background-size:100% 100%,auto 70%}
+
+/* Backup actions stay available on every tab; desktop keeps the annual editor. */
+#openBackup{display:flex;align-items:center;gap:8px;border:0;background:none;padding:3px 0;min-height:44px;color:#153a31}
+#openBackup b{font-size:22px;letter-spacing:1px}
+#openBackup span{font-size:16px;color:#567369}
+nav button:last-child{flex:1}
+#desktopBudget{display:none}
+@media(min-width:960px) and (pointer:fine){
+  #desktopBudget{display:block;margin:26px auto}
+  #desktopBudget summary{cursor:pointer;font-size:15px}
+}
+body:has(#backupDialog[open]){overflow:hidden}
+#backupDialog{width:min(540px,96vw);padding:0 14px 12px;background:#f2f6f3;color:#153a31;max-height:90dvh;overscroll-behavior:contain}
+#backupDialog>.section-title{position:sticky;top:0;z-index:2;background:#f2f6f3;padding:16px 6px 10px}
+#backupDialog #settings{display:block}
+#backupDialog article{margin:8px 0;padding:16px}
+#backupDialog .actions>*{padding:10px 12px;font-size:13px}
+#backupDialog #cloudBackup{background:var(--pine);color:white}
+#backupMessage:not(:empty){margin:5px 0;padding:12px;border-radius:12px;font-size:13px;background:#e2efdf}
+#backupMessage:empty,#cloudStatus:empty,#cloudTime:empty{display:none}
+#settings a{color:var(--pine)}
+.tradeDetail{font-size:13px;font-weight:600;color:#27634f;padding:6px 0 2px}
+#coverRows h3{margin:20px 0 2px;font-size:15px}
+#coverRows .asset-line:last-child{font-weight:600;color:#205748;border-bottom:none}
+#coverYear{width:auto;min-height:36px;padding:6px 10px;margin:0;font-size:16px}
+#insuranceCard .section-title{margin-top:12px}
+#insuranceCard .section-title h3{font-size:15px}
+#coverRows:empty{display:none}
