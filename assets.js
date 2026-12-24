@@ -1,8 +1,11 @@
+import {balances,spending} from './balances.js';
+import {fetchPrices} from './market.js';
+import {renderTrend} from './trend.js';
 import {cents,money,today} from './core.js';
 
 const groups = [
   ['现金与其他资产',{cash:'现金及存款',other:'理财及其他金融资产',home:'房产估值'}],
-  ['股票 · 手动估值',{cn:'招商银行（股）',cnPrice:'每股价格（元）',us:'美光（股）',usPrice:'每股价格（美元）',fx:'美元兑人民币汇率'}],
+  ['股票 · 备用报价',{cn:'招商银行（股）',cnPrice:'每股价格（元）',us:'美光（股）',usPrice:'每股价格（美元）',fx:'美元兑人民币汇率'}],
   ['年金 · 仅现金价值计入总资产',{paid:'累计已缴保费',value:'保单现金价值合计'}],
   ['负债',{card:'信用卡待还',loan:'个人借款',mortgage:'房贷剩余本金',debt:'其他负债'}]
 ];
@@ -36,7 +39,7 @@ export function calculate(snapshot) {
   ],loans:[['信用卡待还',a.card],['个人借款',a.loan],['房贷剩余本金',a.mortgage],['其他负债',a.debt]],paid:a.paid};
 }
 
-export async function setupAssets(read,save){
+export async function setupAssets(read,save,getTx){
   const el=id=>document.getElementById(id);
   const form=el('assetForm'), status=el('assetStatus');
   const date=el('assetDate');
@@ -46,27 +49,99 @@ export async function setupAssets(read,save){
       '<label>'+label+'<input name="'+key+'" inputmode="'+(['cn','us'].includes(key)?'numeric':'decimal')+'" placeholder="未填写"></label>'
     ).join('')+'</div>').join('');
   let current=await read('assetSnapshot');
+  const button=el('refreshQuotes'),note=el('marketStatus');
+  let history=await read('assetHistory')||[];
+  let cache=await read('assetPrices')||{};
+  let editing,fetching=false;
+  const labels={cnPrice:'招商银行',usPrice:'美光',fx:'美元兑人民币'};
+  const onError=e=>{status.textContent='资产更新失败：'+e.message;};
+  function estimate(data){
+    const adjusted={...data};
+    if(data.syncMarket!==false)for(const k in labels){
+      if(cache[k])adjusted[k]=cache[k].value;
+    }
+    const t=calculate(adjusted);
+    const {mortgage,cash,adjustment}=balances(data,getTx(),today());
+    t.total+=adjustment;
+    t.debt+=mortgage-t.loans[2][1];
+    t.items[0][1]=cash;t.loans[2][1]=mortgage;
+    t.net=t.total-t.debt;
+    return {...t,adjustment,adjusted};
+  }
+  async function refresh(){
+    if(fetching||!current||current.syncMarket===false)return;
+    fetching=true;button.disabled=true;
+    note.textContent='正在获取报价…';
+    try{
+      const prices=await fetchPrices();
+      if(current.syncMarket===false)return;
+      for(const [k,q] of Object.entries(prices)){
+        if(!cache[k]||q.date+q.clock>=cache[k].date+cache[k].clock)cache[k]=q;
+      }
+      const missing=Object.keys(labels).filter(k=>!prices[k]);
+      note.textContent=missing.length?missing.map(k=>labels[k]).join('、')+' 暂不可用，沿用缓存或手填值。':'已获取报价 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+      show(current);
+      await save('assetPrices',cache);
+    }catch(e){onError(e);}
+    finally{button.disabled=false;fetching=false;}
+  }
+  button.onclick=refresh;
   const line=([label,n])=>'<div class="asset-line"><span>'+label+'</span><b>'+yuan(n)+'</b></div>';
   function show(data){
-    const t=data&&calculate(data);
+    const t=data&&estimate(data);
     el('assetTotal').textContent=t?yuan(t.total):'待录入';
     el('assetNet').textContent=t?yuan(t.net):'—';
     el('assetDebt').textContent=t?yuan(t.debt):'—';
-    el('assetStamp').textContent=t?data.date+' · 手动估值':'还没有资产快照';
+    el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'还没有资产快照';
     el('assetDetails').hidden=!t;
     el('editAssets').textContent=t?'更新资产':'录入资产';
     el('exportAssets').disabled=!t;
     if(!t) return;
+    const day=today();
+    history=[...history.filter(row=>row.date<day),{date:day,total:t.total,net:t.net}].slice(-365);
+    renderTrend(el('assetTrend'),history);
+    save('assetHistory',history).catch(onError);
+    el('quotes').replaceChildren();
+    for(const [key,name] of Object.entries(labels)){
+      const q=data.syncMarket!==false&&cache[key];
+      const row=document.createElement('div'),price=document.createElement('b'),time=document.createElement('small');
+      row.className='asset-line';row.textContent=name;
+      price.textContent=(key==='usPrice'?'$':'¥')+(t.adjusted[key]||'—');
+      time.textContent=q?q.date+' '+q.clock:'手填参考值';
+      row.append(price);el('quotes').append(row,time);
+    }
+    button.hidden=data.syncMarket===false;
+    if(button.hidden)note.textContent='自动行情已关闭';
+    el('loanNote').textContent=data.autoLoan&&Number(data.mortgage)?'每月 '+data.day+' 日按 '+data.rate+'% 估算本金，实际余额以银行为准。':'';
+    const positive=t.items.reduce((sum,[,v])=>sum+Math.max(0,v),0);
     el('assetItems').innerHTML=t.items.filter(i=>i[1]).map(([name,n])=>
-      line([name,n])+'<progress aria-label="'+name+'占比" max="'+t.total+'" value="'+n+'"></progress>').join('')||'暂无资产';
+      line([name,n])+'<progress aria-label="'+name+'占比" max="'+(positive||1)+'" value="'+Math.max(0,n)+'"></progress>').join('')||'暂无资产';
     el('assetLoans').innerHTML=t.loans.filter(i=>i[1]).map(line).join('')||'暂无负债';
     el('assetNotes').textContent=[
+      data.linkCash?'记账对现金的影响 '+yuan(t.adjustment)+'。':'',
+      t.items[0][1]<0?'现金余额为负，请核对起算余额或补充收入。':'',
       t.paid?'累计已缴保费 '+yuan(t.paid)+'，仅供参考。':'',
       !data.value&&t.paid?'未填保单现金价值，年金未计入资产。':'',
       !data.home&&data.mortgage?'已扣房贷，未计房产估值。':''
     ].join(' ');
   }
   function edit(data){
+    editing=data;
+    if(!current&&!fetching&&data?.syncMarket!==false&&!cache.fx){
+      fetchPrices().then(prices=>{
+        if(current||form.hidden||!el('syncMarket').checked)return;
+        Object.assign(cache,prices);
+        for(const [key,q] of Object.entries(prices)){
+          if(!form.elements[key].value)form.elements[key].value=q.value;
+        }
+        preview();
+      }).catch(onError);
+    }
+    el('syncMarket').checked=data?.syncMarket!==false;
+    el('linkCash').checked=data?.linkCash!==false;
+    el('autoLoan').checked=!!data?.autoLoan;
+    el('loanFields').hidden=!el('autoLoan').checked;
+    for(const k of ['rate','payment','day'])form.elements[k].value=data?.[k]||'';
     date.max=today();
     date.value=data?.date||date.max;
     for(const k of Object.keys(fields)) form.elements[k].value=data?.[k]||'';
@@ -75,9 +150,18 @@ export async function setupAssets(read,save){
     preview();
     form.scrollIntoView({block:'start'});
   }
-  function draft(){return {format:'yuliang-assets-1',...Object.fromEntries(new FormData(form))};}
+  function draft(){
+    const next={format:'yuliang-assets-1',...Object.fromEntries(new FormData(form))};
+    for(const k of ['syncMarket','linkCash','autoLoan'])next[k]=el(k).checked;
+    if(next.linkCash){
+      const keep=editing?.linkCash&&editing.date===next.date&&editing.cash===next.cash;
+      next.offset=keep&&Number.isSafeInteger(editing.offset)?editing.offset:spending(getTx(),next.date,next.date);
+    }
+    return next;
+  }
   function preview(){
-    try{const t=calculate(draft());el('assetPreview').textContent='总资产 '+yuan(t.total)+' · 净资产 '+yuan(t.net);}
+    el('loanFields').hidden=!el('autoLoan').checked;
+    try{const t=estimate(draft());el('assetPreview').textContent='总资产 '+yuan(t.total)+' · 净资产 '+yuan(t.net);}
     catch(e){el('assetPreview').textContent=e.message;}
   }
   form.oninput=preview;
@@ -87,11 +171,14 @@ export async function setupAssets(read,save){
     e.preventDefault();
     const next=draft();
     try{
+      if(next.syncMarket){
+        for(const key in labels)if(!next[key]&&cache[key])next[key]=cache[key].value;
+      }
       if(!Object.keys(fields).some(k=>next[k]!==''&&k!=='fx')) throw Error('请至少填写一项资产或负债');
-      calculate(next);
+      calculate(next);estimate(next);
       await save('assetSnapshot',next);
       current=next;show(next);form.hidden=true;el('assets').scrollIntoView();
-      status.textContent='资产已保存到本机';
+      status.textContent='资产已保存到本机';refresh();
     }catch(err){el('assetPreview').textContent=err.message;}
   };
   el('importAssets').onchange=async e=>{
@@ -109,5 +196,15 @@ export async function setupAssets(read,save){
     a.download='余量资产-'+current.date+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   };
-  show(current);
+  if(current&&current.linkCash===undefined){
+    current={...current,linkCash:true,offset:spending(getTx(),current.date,current.date)};
+    await save('assetSnapshot',current);
+  }
+  function redraw(){try{show(current);}catch(e){onError(e);}}
+  redraw();refresh();
+  window.addEventListener('online',refresh);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&form.hidden){redraw();refresh();}
+  });
+  return redraw;
 }

@@ -1,0 +1,33 @@
+.trend-head, .trend-dates {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.trend-head h2 { margin-bottom: 6px }
+.trend-changes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 15px 0 6px;
+  border-radius: 13px;
+  background: #f3f7f2;
+  padding: 12px 0;
+  color: #516a5f;
+  font-size: 12px;
+}
+.trend-changes div { padding: 0 12px }
+.trend-changes div + div { border-left: 1px solid #d6e2d8 }
+.trend-changes b {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(14px, 3.8vw, 18px);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.trend-changes .up { color: #176449 }
+.trend-changes .down { color: #a3422b }
+.trend-plot { margin: 6px; height: clamp(116px, 33vw, 166px) }
+.trend-plot > svg { display: block; overflow: visible }
+.trend-dates, .trend-range { font-size: 12px; color: #526a60 }
+.trend-range { margin-top: 10px; line-height: 1.6; overflow-wrap: anywhere }
