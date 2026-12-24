@@ -1,3 +1,4 @@
+import {splitCategories} from './obligations.js';
 import {calendar} from './calendar.js';
 import {icon,badge,dashboard} from './dashboard.js';
 import {broker,trading} from './broker.js';
@@ -65,13 +66,36 @@ function tab(id){
   window.scrollTo(0,0);
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
 $('.monthbar').hidden=id==='assets';document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==id);document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.tab===id));}
+function renderObligations(annual,loan,year){
+  const payment=$('#mortgageStatus');
+  payment.hidden=!loan||(spentOnly&&!loan.recorded&&!loan.confirmed);
+  if(loan){
+    const paid=loan.confirmed||(loan.paid>0&&loan.paid>=loan.budget);
+    payment.innerHTML='<span>公积金贷款<small>按月还款</small></span><b>'+
+      (paid?'本月已还':loan.recorded?'本月已记':'计划月供')+' ¥'+money(loan.confirmed||loan.recorded?loan.paid:loan.budget)+'</b>';
+  }
+  const visible=annual.filter(row=>!spentOnly||row.monthly);
+  $('#annualPayments').hidden=!visible.length;
+  $('#annualYear').textContent=year+' 年';
+  $('#annualLines').innerHTML=visible.map(row=>{
+    const full=row.complete||row.budget>0&&row.paid>=row.budget;
+    const status=full?'已缴清':row.paid?'已缴':'未记录';
+    const monthly=row.monthly?'¥'+money(row.monthly):'—';
+    const amount=row.paid?'¥'+money(row.paid):'—';
+    return '<div class="payLine" data-policy-id="'+esc(row.id)+'"><span>'+esc(row.name)+
+      '<small class="'+(full?'complete':'')+'">'+status+(row.confirmed?' · 年度确认':'')+'</small></span>'+
+      '<span>'+monthly+'</span><b>'+amount+'</b></div>';
+  }).join('');
+}
 function render(){const month=$('#month').value,y=month.slice(0,4),tx=state.transactions.filter(t=>t.date.startsWith(month)),p=state.plans[y];const monthly=broker(tx,null,month+'-31');
 dashboard(tx,month);
 $('#thisMonth').hidden=month===today().slice(0,7);
 const funding=$('#monthlyFunding');
 funding.hidden=!monthly.funded&&!monthly.used;
 funding.textContent=['证券转入 ¥'+money(monthly.funded),monthly.used?'买入 ¥'+money(monthly.used):''].filter(Boolean).join(' · ');
-$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const r=grouped(rows(state,month));const free=r.filter(i=>!Object.hasOwn(policies,i.id)&&!['criticalIllness','premiumMedical'].includes(i.id));
+$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const {daily:r,annual,loan}=splitCategories(state,month,grouped(rows(state,month)));
+const free=r.filter(i=>!i.extra);
+renderObligations(annual,loan,y);
 const hasFree=free.some(i=>i.id==='free'&&i.budget>0);
 $('#available').hidden=!hasFree;
 const remaining=flexible(free);
@@ -84,6 +108,7 @@ $('#categories').innerHTML=r.filter(i=>!spentOnly||tx.some(t=>matches(t,i.id))||
    const over=hasBudget&&i.spent>i.budget;
    const ratio=hasBudget?Math.min(100,Math.max(0,i.spent/i.budget*100)):0;
    const caption=hasBudget?(over?'超出 ':'剩余 ')+'¥'+money(Math.abs(i.budget-i.spent)):'未设月度额度';
+   if(i.extra)return '<div class="category">'+badge(i.id)+'<div class="category-body rowtop"><b>'+esc(i.name)+'</b><b>¥'+money(i.spent)+'</b></div></div>';
    return '<div class="category" role="button" tabindex="0" data-category="'+esc(i.id)+'">'+badge(i.id)+
      '<div class="category-body"><div class="rowtop"><b>'+esc(i.name)+'</b><b>¥'+money(i.spent)+'</b></div>'+
      (hasBudget?'<div class="track"><progress class="'+(over?'over':'')+'" max="100" value="'+ratio+'"></progress></div>':'')+
