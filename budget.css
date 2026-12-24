@@ -1,0 +1,15 @@
+#budgetPanel .budgetEditor{margin:0;padding:0;font-size:14px;line-height:1.45}
+#budgetPanel .budgetTop,#budgetPanel .budgetActions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#budgetPanel select{font-size:16px;width:auto;background:white;margin:6px 0;padding:8px 12px}
+#budgetPanel .budgetBase,#budgetPanel details{border-radius:14px;background:#fff;border:1px solid #dce6de;padding:0 12px;margin:7px 0}
+#budgetPanel label{display:grid;grid-template-columns:minmax(0,1fr) minmax(108px,42%);gap:6px;align-items:center;margin:0;padding:6px 0;font-size:14px;overflow-wrap:anywhere;border-top:1px solid #edf1ed}
+#budgetPanel label:first-child{border:0}
+#budgetPanel input{font-size:16px;margin:0;width:100%;min-width:0;text-align:right;padding:9px 7px;font-variant-numeric:tabular-nums;scroll-margin:90px 0}
+#budgetPanel input[aria-invalid=true]{border-color:#ac453e}
+#budgetPanel summary{padding:13px 0;cursor:pointer;font-weight:600}
+#budgetPanel summary span{float:right;font-size:13px;color:#346955}
+#budgetPanel .budgetInfo,#budgetPanel .budgetNotice{white-space:pre-line;color:#336651;font-size:13px;line-height:1.65;margin:8px 2px}
+#budgetPanel .budgetNotice,#budgetPanel .warn{color:#905426}
+#budgetPanel .budgetActions{position:sticky;bottom:0;background:#f2f6f3;padding:10px 0 max(8px,env(safe-area-inset-bottom));font-size:13px;color:#325946}
+#budgetPanel button{flex-shrink:0;padding:11px 18px;min-height:44px}
+#budgetPanel button:disabled{opacity:.55}

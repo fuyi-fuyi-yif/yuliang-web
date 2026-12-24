@@ -1,3 +1,4 @@
+import {prepareSnapshot} from './assets.js';
 import {validate} from './core.js';
 
 const repository = 'fuyi-fuyi-yif/yuliang-ledger-backup';
@@ -75,7 +76,7 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
       const errors = {
         401: '授权码无效或已过期，请重新填写。',
         403: 'GitHub 拒绝访问，请检查仓库权限或稍后再试。',
-        404: '无法读取私有仓库或账本，请核对授权范围。',
+        404: '无法读取私有仓库、账本或资产快照，请核对授权范围。',
         409: '云端已变化，请重新比较后再备份。',
         422: 'GitHub 未接受本次写入，请重新检查云端版本。'
       };
@@ -99,6 +100,14 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
     return {ledger: validate(JSON.parse(text)), sha: info.sha};
   }
 
+  async function remoteAssets(ledger){
+    const info=await (await api('/contents/assets.json?ref=main')).json();
+    if(info.type!=='file'||info.encoding!=='base64'||!Number.isSafeInteger(info.size)||info.size>32768)
+      throw Error('资产快照格式或大小无效。');
+    const text=new TextDecoder().decode(Uint8Array.from(atob(info.content),ch=>ch.charCodeAt(0)));
+    return prepareSnapshot(JSON.parse(text),ledger);
+  }
+
   async function run(backup) {
     if (pending) return;
     if (!token.value.trim()) {
@@ -113,10 +122,13 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
     status.textContent = '正在核对私有仓库和账本…';
     try {
       const remote = await remoteLedger();
+      const snapshot=backup?null:await remoteAssets(remote.ledger);
+      const previous=backup?null:await readMeta('assetSnapshot');
+      const assetsChanged=!backup&&!equal(previous,snapshot);
       const local = getLedger();
       const [source, destination] = backup ? [local, remote.ledger] : [remote.ledger, local];
       const diff = differences(source, destination);
-      if (!diff.added && !diff.removed && !diff.changed && !diff.planChanged) {
+      if (!assetsChanged && !diff.added && !diff.removed && !diff.changed && !diff.planChanged) {
         status.textContent = '本机与云端账本一致。';
         return;
       }
@@ -125,6 +137,10 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
       const review = [target + '将由 ' + destination.transactions.length + ' 笔变为 ' + source.transactions.length + ' 笔。',
         '新增 ' + diff.added + ' 笔，修改 ' + diff.changed + ' 笔，移除 ' + diff.removed + ' 笔。'];
       if (diff.planChanged) review.push('预算或其他账本设置也会更新。');
+      if(!backup){
+        review.push('资产快照起算日 '+snapshot.date+'。'+(assetsChanged?'将同步恢复资产。':'资产已一致。'));
+        if(previous?.date>snapshot.date)review.push('注意：本机资产比云端新，继续将覆盖本机快照。');
+      }
       review.push(backup ? '确认将本机账本备份到私有仓库？' : '恢复会覆盖本机账本，未备份的更改将丢失。确认继续？');
       if (!confirm(review.join('\n'))) {
         status.textContent = '已取消。';
@@ -141,8 +157,8 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
         status.textContent = '已备份 ' + local.transactions.length + ' 笔记录。';
         try { await saveMeta('githubBackupTime', time); } catch { status.textContent += '本机未能保存备份时间。'; }
       } else {
-        await restore(remote.ledger);
-        status.textContent = '已恢复 ' + remote.ledger.transactions.length + ' 笔记录。';
+        await restore(remote.ledger,snapshot);
+        status.textContent = '已恢复 ' + remote.ledger.transactions.length + ' 笔记录和资产快照。';
       }
     } catch (error) {
       status.textContent = error instanceof TypeError ? '连接未完成，请联网后重试并核对账本。' : error.message;

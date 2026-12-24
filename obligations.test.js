@@ -25,3 +25,12 @@ test('月供与本月已还状态跨年分离，年度确认不延续至下一�
   assert.equal(next.loan.paid,0);
   assert(next.annual.every(row=>!row.paid&&!row.complete));
 });
+
+test('年度缴清标记跨月保留，具体年费不再重复占日常预算',()=>{
+  const fees=['heat','taobao','spotify','subscriptions'].map(id=>({id,annual:300}));
+  const year={...state.plans[2026],categories:[...categories,...fees]};
+  const result=splitCategories({...state,plans:{2026:year}},'2026-01',fees);
+  assert.deepEqual(result.daily.map(row=>row.id),['subscriptions']);
+  assert.deepEqual(result.annual.filter(row=>row.confirmed).map(row=>row.id),['annuity','pension']);
+  assert(!result.annual.some(row=>row.id==='spotify'));
+});

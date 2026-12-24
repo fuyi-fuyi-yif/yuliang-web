@@ -99,21 +99,38 @@ function setupAssetTabs(details){
   };
 }
 
+// 首次导入时锁定起算日已包含的流水，后续恢复保留这些抵消额。
+export function prepareSnapshot(raw,book){
+  const tx=book.transactions;
+  calculate(raw,tx);
+  const data={...raw},start=data.premiumStart||data.date;
+  for(const key of ['autoLoan','linkCash','syncMarket']){
+    if(data[key]!==undefined&&typeof data[key]!=='boolean')throw Error('资产开关格式无效');
+  }
+  data.linkCash??=true;
+  data.premiumStart=start;
+  data.premiumOffset??=premiums(tx,start,start);
+  const sameDay=tx.filter(t=>t.date===data.date);
+  data.buyOffset??=broker(sameDay,null,data.date).added;
+  data.fundingOffset??=broker(sameDay.filter(t=>!t.reconciled),null,data.date).funded;
+  data.offset??=spending(tx,data.date,data.date);
+  if(!Number.isSafeInteger(data.offset)||![data.buyOffset,data.fundingOffset].every(n=>Number.isSafeInteger(n)&&n>=0))
+    throw Error('资产起算数据无效');
+  const account=brokerView(data,tx,book.cmbBasis,today());
+  calculate({...data,cn:String(account.shares)},tx);
+  balances(data,tx,today());
+  return data;
+}
+
 export async function setupAssets(read,save,getTx,getBasis){
   const el=id=>document.getElementById(id);
-  const form=el('assetForm'), status=el('assetStatus');
-  const date=el('assetDate');
+  const status=el('assetStatus');
   const showTabs=setupAssetTabs(el('assetDetails'));
-  date.max=today();
-  el('assetFields').innerHTML=groups.map(([title,labels])=>
-    '<h3>'+title+'</h3><div class="asset-grid">'+Object.entries(labels).map(([key,label])=>
-      '<label>'+label+'<input name="'+key+'" inputmode="'+(['cn','us'].includes(key)?'numeric':'decimal')+'" placeholder="未填写"></label>'
-    ).join('')+'</div>').join('');
   let current=await read('assetSnapshot');
   const button=el('refreshQuotes'),note=el('marketStatus');
   let history=await read('assetHistory')||[];
   let cache=await read('assetPrices')||{};
-  let editing,fetching=false;
+  let fetching=false;
   const labels={cnPrice:'招商银行',usPrice:'美光',fx:'美元兑人民币'};
   const onError=e=>{status.textContent='资产更新失败：'+e.message;};
   function estimate(data){
@@ -172,14 +189,12 @@ export async function setupAssets(read,save,getTx,getBasis){
   el('coverYear').onchange=showCover;
   function show(data){
     const t=data&&estimate(data);
-    el('assetTotal').textContent=t?yuan(t.total):'待录入';
+    el('assetTotal').textContent=t?yuan(t.total):'待恢复';
     el('assetNet').textContent=t?yuan(t.net):'—';
-    el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'还没有资产快照';
+    el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'点左上角「余量」从 GitHub 恢复资产';
     showTabs(!!t);
     showCover();
-    if(!t)el('policyInfo').textContent='仅列账本中的保费，导入资产快照后可查看历史累计年金。';
-    el('editAssets').textContent=t?'更新资产':'录入资产';
-    el('exportAssets').disabled=!t;
+    if(!t)el('policyInfo').textContent='仅列账本中的保费，从 GitHub 恢复后可查看历史累计年金。';
     if(!t) return;
     const a=t.account;
     const market=t.items[1][1];
@@ -230,86 +245,6 @@ export async function setupAssets(read,save,getTx,getBasis){
       !data.home&&data.mortgage?'已扣房贷，未计房产估值。':''
     ].join(' ');
   }
-  function edit(data){
-    editing=data;
-    if(!current&&!fetching&&data?.syncMarket!==false&&!cache.fx){
-      fetchPrices().then(prices=>{
-        if(current||form.hidden||!el('syncMarket').checked)return;
-        Object.assign(cache,prices);
-        for(const [key,q] of Object.entries(prices)){
-          if(!form.elements[key].value)form.elements[key].value=q.value;
-        }
-        preview();
-      }).catch(onError);
-    }
-    el('syncMarket').checked=data?.syncMarket!==false;
-    el('linkCash').checked=data?.linkCash!==false;
-    el('autoLoan').checked=!!data?.autoLoan;
-    el('loanFields').hidden=!el('autoLoan').checked;
-    for(const k of ['rate','payment','day'])form.elements[k].value=data?.[k]||'';
-    date.max=today();
-    date.value=data?.date||date.max;
-    el('premiumStart').max=date.max;
-    el('premiumStart').value=data?.premiumStart||date.value;
-    for(const k of Object.keys(fields)) form.elements[k].value=data?.[k]||'';
-    form.hidden=false;
-    status.textContent='';
-    preview();
-    form.scrollIntoView({block:'start'});
-  }
-  function draft(){
-    const next={format:'yuliang-assets-1',...Object.fromEntries(new FormData(form))};
-    for(const k of ['syncMarket','linkCash','autoLoan'])next[k]=el(k).checked;
-    const keepPremium=editing&&(editing.premiumStart||editing.date)===next.premiumStart&&editing.paid===next.paid;
-    next.premiumOffset=keepPremium&&editing.premiumOffset||premiums(getTx(),next.premiumStart,next.premiumStart);
-    const same=editing?.date===next.date;
-    const atStart=getTx().filter(t=>t.date===next.date);
-    next.buyOffset=same&&editing.cn===next.cn?(editing.buyOffset||0):broker(atStart,null,next.date).added;
-    next.fundingOffset=same&&editing.cash===next.cash&&editing.linkCash?(editing.fundingOffset||0):
-      broker(atStart.filter(t=>!t.reconciled),null,next.date).funded;
-    if(next.linkCash){
-      const keep=editing?.linkCash&&editing.date===next.date&&editing.cash===next.cash;
-      next.offset=keep&&Number.isSafeInteger(editing.offset)?editing.offset:spending(getTx(),next.date,next.date);
-    }
-    return next;
-  }
-  function preview(){
-    el('loanFields').hidden=!el('autoLoan').checked;
-    try{const t=estimate(draft());el('assetPreview').textContent='总资产 '+yuan(t.total)+' · 净资产 '+yuan(t.net);}
-    catch(e){el('assetPreview').textContent=e.message;}
-  }
-  form.oninput=preview;
-  el('editAssets').onclick=()=>edit(current);
-  el('cancelAssets').onclick=()=>{form.hidden=true;el('assets').scrollIntoView();};
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    const next=draft();
-    try{
-      if(next.syncMarket){
-        for(const key in labels)if(!next[key]&&cache[key])next[key]=cache[key].value;
-      }
-      if(!Object.keys(fields).some(k=>next[k]!==''&&k!=='fx')) throw Error('请至少填写一项资产或负债');
-      calculate(next);estimate(next);
-      await save('assetSnapshot',next);
-      current=next;show(next);form.hidden=true;el('assets').scrollIntoView();
-      status.textContent='资产已保存到本机';refresh();
-    }catch(err){el('assetPreview').textContent=err.message;}
-  };
-  el('importAssets').onchange=async e=>{
-    const f=e.target.files[0];e.target.value='';
-    if(!f)return;
-    try{
-      if(f.size>32768)throw Error('文件过大');
-      const data=JSON.parse(await f.text());
-      calculate(data);edit(data);
-    }catch(err){status.textContent='请选择有效的余量资产文件，原数据已保留。';}
-  };
-  el('exportAssets').onclick=()=>{
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(current)],{type:'application/json'}));
-    a.download='余量资产-'+current.date+'.json';a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  };
   if(current&&!current.premiumOffset){
     const start=current.premiumStart||current.date;
     current={...current,premiumStart:start,premiumOffset:premiums(getTx(),start,start)};
@@ -319,11 +254,13 @@ export async function setupAssets(read,save,getTx,getBasis){
     current={...current,linkCash:true,offset:spending(getTx(),current.date,current.date)};
     await save('assetSnapshot',current);
   }
-  function redraw(){try{show(current);}catch(e){onError(e);}}
+  function redraw(snapshot){
+    if(snapshot)current=snapshot;
+    try{show(current);if(snapshot)refresh();}catch(e){onError(e);}}
   redraw();refresh();
   window.addEventListener('online',refresh);
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&form.hidden){redraw();refresh();}
+    if(!document.hidden){redraw();refresh();}
   });
   return redraw;
 }

@@ -1,14 +1,19 @@
 import {signed} from './core.js';
 import {coverType,insurancePayment} from './insurance.js';
-import {annualRows} from './yearly.js';
+import {grouped} from './types.js';
+import {annualRows,isAnnualFee} from './yearly.js';
 
-const special=new Set(['mortgage','pension','annuity','annuityAIA','premiumMedical','criticalIllness']);
+const order=['annuity','annuityAIA','pension','criticalIllness','premiumMedical','tax','property','heat','bilibili','taobao','ximalaya','spotify'];
+export function paymentStatus(row){
+  if(row.complete||row.confirmed||row.budget>0&&row.paid>=row.budget)return '已缴清';
+  return row.paid>0?'已缴费':'未见缴费';
+}
 const sum=tx=>tx.reduce((n,t)=>n+signed(t),0);
 export function splitCategories(state,month,rows){
   const year=month.slice(0,4),plan=state.plans[year];
   const all=state.transactions.filter(t=>t.date.startsWith(year+'-')&&t.kind!=='transfer');
   const current=all.filter(t=>t.date.startsWith(month));
-  const daily=rows.filter(r=>!special.has(r.id));
+  const daily=grouped(rows.filter(r=>r.id!=='mortgage'&&r.id!=='pension'&&!isAnnualFee(r.id)));
   for(const id of ['premiumMedical','criticalIllness']){
     const extra=current.filter(t=>t.category===id&&!insurancePayment(t));
     if(extra.length)daily.push({id,name:'非保费支出 · '+(plan?.categories.find(c=>c.id===id)?.name||'检查'),spent:sum(extra),budget:0,extra:true});
@@ -41,5 +46,6 @@ export function splitCategories(state,month,rows){
       row.confirmed=true;
     }
   }
+  annual.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
   return {daily,loan,annual};
 }

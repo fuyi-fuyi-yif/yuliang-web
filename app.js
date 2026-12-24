@@ -1,8 +1,9 @@
-import {splitCategories} from './obligations.js';
+import {setupBudget} from './budget.js';
+import {splitCategories,paymentStatus} from './obligations.js';
 import {calendar} from './calendar.js';
 import {icon,badge,dashboard} from './dashboard.js';
 import {broker,trading} from './broker.js';
-import {grouped,primaryOptions,subOptions,sectionOf,sections,defaults,matches} from './types.js';
+import {primaryOptions,subOptions,sectionOf,sections,defaults,matches} from './types.js';
 import {policies,coverType} from './insurance.js';
 import {setupAssets} from './assets.js';
 import {setupCloud} from './cloud.js';
@@ -14,12 +15,13 @@ const request=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()
 async function openLedger(){const r=indexedDB.open('yuliang-ledger',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('ledger'))r.result.createObjectStore('ledger');};return request(r);}
 async function read(key){const db=await openLedger();try{return await new Promise((ok,no)=>{const tx=db.transaction('ledger');const r=tx.objectStore('ledger').get(key);tx.oncomplete=()=>ok(r.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error??Error('账本读取中断，请重试'));});}finally{db.close();}}
 async function saveMeta(key,value){const db=await openLedger();try{await new Promise((ok,no)=>{const tx=db.transaction('ledger','readwrite');tx.objectStore('ledger').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error??Error('本地保存中断，请重试'));});}finally{db.close();}}
-async function commit(next){if(busy)throw Error('正在保存，请稍后');busy=true;let db;try{next=validate(next);db=await openLedger();await new Promise((ok,no)=>{const tx=db.transaction('ledger','readwrite');const st=tx.objectStore('ledger');const check=st.get('current');let conflict=false;
+async function commit(next,snapshot){if(busy)throw Error('正在保存，请稍后');busy=true;let db;try{next=validate(next);db=await openLedger();await new Promise((ok,no)=>{const tx=db.transaction('ledger','readwrite');const st=tx.objectStore('ledger');const check=st.get('current');let conflict=false;
 check.onsuccess=()=>{
   if(check.result && JSON.stringify(check.result)!==JSON.stringify(state)){conflict=true;tx.abort();return;}
   if(state)st.put(state,'previous');
+  if(snapshot)st.put(snapshot,'assetSnapshot');
   st.put(next,'current');
-};tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(conflict?Error('另一页面已更新账本，请刷新后重试'):tx.error??Error('账本保存中断，请重试'));});state=next;render();updateAssets?.();}finally{db?.close();busy=false;}}
+};tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(conflict?Error('另一页面已更新账本，请刷新后重试'):tx.error??Error('账本保存中断，请重试'));});state=next;render();updateAssets?.(snapshot);}finally{db?.close();busy=false;}}
 function catOptions(y){
   const existing=state.plans[y]?.categories??[];
   return primaryOptions(existing).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');}
@@ -74,18 +76,34 @@ function renderObligations(annual,loan,year){
     payment.innerHTML='<span>公积金贷款<small>按月还款</small></span><b>'+
       (paid?'本月已还':loan.recorded?'本月已记':'计划月供')+' ¥'+money(loan.confirmed||loan.recorded?loan.paid:loan.budget)+'</b>';
   }
-  const visible=annual.filter(row=>!spentOnly||row.monthly);
-  $('#annualPayments').hidden=!visible.length;
-  $('#annualYear').textContent=year+' 年';
-  $('#annualLines').innerHTML=visible.map(row=>{
-    const full=row.complete||row.budget>0&&row.paid>=row.budget;
-    const status=full?'已缴清':row.paid?'已缴':'未记录';
-    const monthly=row.monthly?'¥'+money(row.monthly):'—';
-    const amount=row.paid?'¥'+money(row.paid):'—';
-    return '<div class="payLine" data-policy-id="'+esc(row.id)+'"><span>'+esc(row.name)+
-      '<small class="'+(full?'complete':'')+'">'+status+(row.confirmed?' · 年度确认':'')+'</small></span>'+
-      '<span>'+monthly+'</span><b>'+amount+'</b></div>';
-  }).join('');
+  const panel=$('#annualLines'),detail=$('#annualDetail');
+  $('#annualPayments').hidden=!annual.length;
+  $('#annualYear').textContent=year+' 年度缴费';
+  const paid=annual.filter(row=>row.complete||row.paid>0).length;
+  $('#annualCount').textContent='已缴 '+paid+' / '+annual.length;
+  panel.replaceChildren();
+  detail.hidden=true;
+  for(const row of annual){
+    const button=document.createElement('button');
+    const status=paymentStatus(row);
+    const amount=row.paid>0?' · ¥'+money(row.paid):'';
+    const description=row.name+' · '+status+amount;
+    button.type='button';
+    button.dataset.policyId=row.id;
+    button.className=row.complete||row.paid>0?'paid':'';
+    button.textContent=row.name;
+    button.setAttribute('aria-label',description);
+    button.setAttribute('aria-controls','annualDetail');
+    button.setAttribute('aria-expanded','false');
+    button.onclick=()=>{
+      const open=button.getAttribute('aria-expanded')==='false';
+      for(const other of panel.children)other.setAttribute('aria-expanded','false');
+      button.setAttribute('aria-expanded',String(open));
+      detail.textContent=description;
+      detail.hidden=!open;
+    };
+    panel.append(button);
+  }
 }
 function render(){const month=$('#month').value,y=month.slice(0,4),tx=state.transactions.filter(t=>t.date.startsWith(month)),p=state.plans[y];const monthly=broker(tx,null,month+'-31');
 dashboard(tx,month);
@@ -93,7 +111,7 @@ $('#thisMonth').hidden=month===today().slice(0,7);
 const funding=$('#monthlyFunding');
 funding.hidden=!monthly.funded&&!monthly.used;
 funding.textContent=['证券转入 ¥'+money(monthly.funded),monthly.used?'买入 ¥'+money(monthly.used):''].filter(Boolean).join(' · ');
-$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const {daily:r,annual,loan}=splitCategories(state,month,grouped(rows(state,month)));
+$('#total').textContent='¥'+money(tx.reduce((a,t)=>a+signed(t),0));$('#count').textContent=`${tx.length} 笔流水`;$('#refund').textContent='退款 ¥'+money(tx.filter(t=>t.kind==='refund').reduce((a,t)=>a+t.amount,0));const {daily:r,annual,loan}=splitCategories(state,month,rows(state,month));
 const free=r.filter(i=>!i.extra);
 renderObligations(annual,loan,y);
 const hasFree=free.some(i=>i.id==='free'&&i.budget>0);
@@ -254,20 +272,36 @@ const index=next.transactions.findIndex(x=>x.id===t.id);if(index>=0)next.transac
 $('#newCategory').onclick=()=>{const el=document.createElement('div');el.className='budgetrow';el.dataset.id=crypto.randomUUID();el.innerHTML='<label>分类名称<input class="catname" required></label><label>年度预算（元）<input class="catamount" value="0" inputmode="decimal" required></label>';$('#budgetItems').append(el);};$('#budget').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state),y=$('#month').value.slice(0,4),p=next.plans[y]??blank(y).plans[y];p.income=cents(e.target.elements.income.value);p.savings=cents(e.target.elements.savings.value);p.categories=[...document.querySelectorAll('.budgetrow')].map(el=>({...p.categories.find(c=>c.id===el.dataset.id),id:el.dataset.id,name:el.querySelector('.catname').value.trim(),annual:cents(el.querySelector('.catamount').value),period:p.categories.find(c=>c.id===el.dataset.id)?.period??'monthly',group:p.categories.find(c=>c.id===el.dataset.id)?.group??'日常',note:p.categories.find(c=>c.id===el.dataset.id)?.note??''}));next.plans[y]=p;await commit(next);msg('年度预算已保存');}catch(err){msg('保存失败：'+err.message);}};
 $('#remaining').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state);for(const input of document.querySelectorAll('#remainingItems input'))next.remainingPlan.items.find(i=>i.id===input.dataset.id).amount=cents(input.value);next.remainingPlan.pensionPaidThroughYear=$('#pension').checked;await commit(next);msg('年底计划已保存');}catch(err){msg(err.message);}};
 const backup=$('#backupDialog');
-$('#openBackup').onclick=()=>{
+const openBudget=setupBudget($('#budgetPanel'),()=>state,()=>$('#month').value.slice(0,4),commit);
+const canLeave=()=>$('#budgetPanel').hidden||openBudget.canLeave();
+function selectSettings(budget){
+  if(!budget&&!canLeave())return;
+  $('#settings').hidden=budget;
+  $('#budgetPanel').hidden=!budget;
+  $('#cloudTab').setAttribute('aria-pressed',String(!budget));
+  $('#budgetTab').setAttribute('aria-pressed',String(budget));
   $('#backupMessage').textContent='';
-  backup.showModal();
+  if(budget)openBudget();
   backup.scrollTop=0;
+}
+$('#cloudTab').onclick=()=>selectSettings(false);
+$('#budgetTab').onclick=()=>{if($('#budgetPanel').hidden)selectSettings(true);};
+$('#openBackup').onclick=()=>{
+  $('#budgetPanel').hidden=true;
+  selectSettings(false);
+  backup.showModal();
 };
-$('#closeBackup').onclick=()=>backup.close();
+function closeSettings(){if(canLeave())backup.close();}
+$('#closeBackup').onclick=closeSettings;
+backup.oncancel=e=>{e.preventDefault();closeSettings();};
 backup.onclick=e=>{
   if(e.target!==backup)return;
   const r=backup.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)backup.close();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSettings();
 };
 if(location.hash==='#settings')$('#openBackup').click();
 if(['#assets','#list','#overview'].includes(location.hash))tab(location.hash.slice(1));
-setupAssets(read,saveMeta,()=>state.transactions,()=>state.cmbBasis).then(fn=>{updateAssets=fn;}).catch(e=>msg('资产读取失败：'+e.message));
+try{updateAssets=await setupAssets(read,saveMeta,()=>state.transactions,()=>state.cmbBasis);}catch(e){msg('资产读取失败：'+e.message);}
 setupCloud({
   getLedger: () => state,
   restore: commit,
@@ -276,7 +310,7 @@ setupCloud({
 });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!$('#editor').open && !backup.open && $('#assetForm').hidden) location.reload();
+    if (!$('#editor').open && !backup.open) location.reload();
     else msg('新版已就绪，保存或关闭当前记录后重新打开页面即可更新。');
   });
   try {

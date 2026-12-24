@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#174f43"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="余量"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://qt.gtimg.cn https://api.frankfurter.dev; form-action 'none'; object-src 'none'; base-uri 'self'"><title>余量 · 日常有余</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="trend.css"><link rel="stylesheet" href="allocation.css"><link rel="stylesheet" href="dashboard.css"></head><body><main><header><div class="brand"><button id="openBackup" aria-label="余量 · 打开备份与恢复" aria-haspopup="dialog"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#105849"/><circle cx="25" cy="10" r="4" fill="#ffcd7e"/><path d="M4 23L13 10L24 25L31 16V28H4Z" fill="#aad9ba"/><path d="M4 25Q12 30 21 20L32 14V26Q15 34 4 25" fill="#f1f6e8"/></svg><b>余量</b><span aria-hidden="true">⌄</span></button><span id="offline">正在初始化</span></div><button id="add" class="primary">＋ 记一笔</button></header>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#174f43"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="余量"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://qt.gtimg.cn https://api.frankfurter.dev; form-action 'none'; object-src 'none'; base-uri 'self'"><title>余量 · 日常有余</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="trend.css"><link rel="stylesheet" href="allocation.css"><link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="budget.css"></head><body><main><header><div class="brand"><button id="openBackup" aria-label="余量 · 备份与年度预算" aria-haspopup="dialog"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#105849"/><circle cx="25" cy="10" r="4" fill="#ffcd7e"/><path d="M4 23L13 10L24 25L31 16V28H4Z" fill="#aad9ba"/><path d="M4 25Q12 30 21 20L32 14V26Q15 34 4 25" fill="#f1f6e8"/></svg><b>余量</b><span aria-hidden="true">⌄</span></button><span id="offline">正在初始化</span></div><button id="add" class="primary">＋ 记一笔</button></header>
 <div id="message" role="status"></div><nav><button data-tab="overview" class="active">概览</button><button data-tab="list">明细</button><button data-tab="assets">资产</button></nav><div class="monthbar">
 <button aria-label="上个月" id="prevMonth">‹</button>
 <label><span id="monthLabel"></span>⌄<input aria-label="账本月份" type="month" id="month"></label>
@@ -18,10 +18,10 @@
 <div class="section-title"><h2>本月分类</h2><button id="toggleRows">只看已发生</button></div>
 <article id="mortgageStatus" hidden></article>
 <article id="annualPayments" hidden>
-  <div class="section-title"><h3>年度缴费</h3><small id="annualYear"></small></div>
-  <div class="payLine payHeader"><span>项目</span><span>本月实缴</span><span>全年已缴</span></div>
+  <div class="section-title"><h3 id="annualYear">年度缴费</h3><small id="annualCount"></small></div>
   <div id="annualLines"></div>
-  <small>年缴项目不按月分摊。仅确认全年金额的项目不计入本月流水。</small>
+  <div id="annualDetail" role="status" hidden></div>
+  <div class="payLegend"><span>实心已缴</span><span>空心未见缴费</span><span>点按看详情</span></div>
 </article>
 <h3 class="dailyHeading">日常开支</h3>
 <div id="categories"></div><p id="empty" class="empty"></p></section><section id="list" hidden><div class="filters"><select id="filter" aria-label="按类型筛选"></select><select id="subFilter" aria-label="按细项筛选" hidden></select></div><article class="calendar">
@@ -34,41 +34,11 @@
 <article id="dayPanel"><div aria-live="polite"><div class="section-title"><h2 id="periodTitle"></h2><b id="periodTotal"></b></div><small id="listSummary"></small></div><div id="transactions"></div></article></section><section id="assets" hidden>
   <div class="hero">
     <small>总资产 · 人民币</small>
-    <div id="assetTotal" class="big">待录入</div>
+    <div id="assetTotal" class="big">待恢复</div>
     <p id="assetStamp"></p>
     <div class="hero-bottom"><div>净资产<strong id="assetNet"></strong></div></div>
   </div>
-  <div class="actions">
-    <button id="editAssets" class="primary">录入资产</button>
-    <label class="button">导入资产<input id="importAssets" type="file" accept=".json,application/json" hidden></label>
-    <button id="exportAssets" disabled>导出资产</button>
-  </div>
   <p id="assetStatus" role="status"></p>
-  <form id="assetForm" hidden autocomplete="off">
-    <article>
-      <h2>更新资产</h2>
-      <label>余额起算日<input type="date" id="assetDate" name="date" required></label>
-      <p class="hint">金额单位为元，留空不计入。填写起算日的现金与剩余本金。重新核对余额时请同步修改起算日。</p>
-      <div id="assetFields"></div>
-      <label>年金起算日<input id="premiumStart" type="date" name="premiumStart" required></label>
-      <p class="hint">期初年金填写截至该日已缴的总额，含当日已入账部分。此后请直接记缴费，不用再改期初。未填年金现金价值时按累计保费估算，填入后按现金价值计入一次。保障险仅计可核实的现金价值。</p>
-      <h3>自动更新</h3>
-      <label><input type="checkbox" id="syncMarket" checked> 刷新页面时获取最新报价</label>
-      <label><input type="checkbox" id="linkCash" checked> 用记账流水调整现金</label>
-      <p class="hint">起算日已记的流水视为已结算。新增支出扣现金，退款加回，普通转账不变。刷卡也视为支出，还卡请记转账。</p>
-      <label><input type="checkbox" id="autoLoan"> 按还款日估算房贷本金</label>
-      <div id="loanFields" hidden>
-        <div class="asset-grid">
-          <label>年利率（%）<input name="rate" inputmode="decimal"></label>
-          <label>每月还款（元）<input name="payment" inputmode="decimal"></label>
-          <label>每月还款日<input name="day" inputmode="numeric"></label>
-        </div>
-        <p class="hint">从起算日之后的首个还款日开始估算，仅调整本金。实际用现金还贷的部分请另记支出。</p>
-      </div>
-      <p id="assetPreview" aria-live="polite"></p>
-      <div class="actions"><button class="primary">保存资产</button><button type="button" id="cancelAssets">取消</button></div>
-    </article>
-  </form>
   <div id="assetDetails" hidden><article id="allocationCard"><h2>资产构成</h2><div id="assetItems"></div><p class="hint" id="assetNotes"></p></article><article id="assetTrend"></article>
     <article id="brokerCard">
       <h2>招商银行 · 证券账户</h2>
@@ -86,11 +56,16 @@
       <small>腾讯行情 · 股票按交易所当地时间，可能延迟。Frankfurter · 美元兑人民币日参考汇率。</small></article>
 
   </div>
-  <p class="hint">每天打开时记录一次，同日更新覆盖当日数值。趋势含收支与估值变化。资产独立保存在本机，账本备份不含资产，请单独导出。</p>
+  <p class="hint">每天打开时记录一次，同日更新覆盖当日数值。趋势含收支与估值变化。资产快照从 GitHub 恢复，历史趋势保存在本机。</p>
 </section>
 <dialog id="backupDialog" aria-labelledby="backupTitle">
-<div class="section-title"><h2 id="backupTitle">GitHub 备份与恢复</h2><button id="closeBackup" autofocus>关闭</button></div>
+<div class="section-title"><h2 id="backupTitle">余量</h2><button id="closeBackup" autofocus>关闭</button></div>
+<div class="settingsTabs" role="group" aria-label="余量设置">
+  <button id="cloudTab" type="button" aria-pressed="true" aria-controls="settings">GitHub 备份与恢复</button>
+  <button id="budgetTab" type="button" aria-pressed="false" aria-controls="budgetPanel">年度预算</button>
+</div>
+<div id="budgetPanel" hidden></div>
 <div id="backupMessage" role="status"></div>
-<div id="settings"><article><p>日常记账保存在本机。点击备份后，流水及预算会上传到私有仓库。资产快照不包含在账本备份中。</p><details><summary>如何获取授权码</summary><p>打开 <a href="https://github.com/settings/personal-access-tokens/new?name=YuLiang&amp;target_name=fuyi-fuyi-yif&amp;contents=write" target="_blank" rel="noopener noreferrer">GitHub 授权码设置</a>，选择 Only select repositories，仅勾选 yuliang-ledger-backup。将 Contents 设为 Read and write，生成后粘贴到下方。</p></details><label>GitHub 授权码<input id="cloudToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="hint">授权码保存在当前设备的网站数据中。请勿把授权码发到聊天里；共用设备可点击清除。</p><div class="actions"><button id="cloudBackup">备份到 GitHub</button><button id="cloudRestore">从 GitHub 恢复</button><button id="cloudClearToken">清除授权码</button></div><p id="cloudTime" class="hint"></p><p id="cloudStatus" role="status"></p></article></div></dialog>
+<div id="settings"><article><p>备份将流水和预算上传到私有仓库，不覆盖资产快照。恢复会同时读取账本与资产快照。</p><details><summary>如何获取授权码</summary><p>打开 <a href="https://github.com/settings/personal-access-tokens/new?name=YuLiang&amp;target_name=fuyi-fuyi-yif&amp;contents=write" target="_blank" rel="noopener noreferrer">GitHub 授权码设置</a>，选择 Only select repositories，仅勾选 yuliang-ledger-backup。将 Contents 设为 Read and write，生成后粘贴到下方。</p></details><label>GitHub 授权码<input id="cloudToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="hint">授权码保存在当前设备的网站数据中。请勿把授权码发到聊天里；共用设备可点击清除。</p><div class="actions"><button id="cloudBackup">备份到 GitHub</button><button id="cloudRestore">从 GitHub 恢复</button><button id="cloudClearToken">清除授权码</button></div><p id="cloudTime" class="hint"></p><p id="cloudStatus" role="status"></p></article></div></dialog>
 <details id="desktopBudget"><summary>年度预算</summary><article><h2>年度预算 <span id="year"></span></h2><form id="budget"><label>年收入（元）<input name="income" inputmode="decimal" required></label><label>现金储蓄目标（元，不含年金）<input name="savings" inputmode="decimal" required></label><p id="savingsBreakdown" class="hint"></p><div id="budgetItems"></div><button type="button" id="newCategory">＋ 增加分类</button><button class="primary">保存预算</button></form><p class="hint">保留原账本分类与预算。2026 年 11–12 月有独立年底计划时，优先使用该计划。</p><form id="remaining" hidden><h3>2026 年底专项计划</h3><div id="remainingItems"></div><label><input type="checkbox" id="pension">养老金已缴至年底</label><button>保存年底计划</button></form></article></details><footer>余量 · 本地账本</footer></main><dialog id="editor" aria-labelledby="editorTitle"><form id="entry" autocomplete="off"><div class="section-title"><h2 id="editorTitle">记一笔</h2><button type="button" id="close">关闭</button></div><strong hidden id="tradeName"></strong><label class="amount-field"><span id="amountLabel">金额（元）</span><input name="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" autocorrect="off" spellcheck="false" required></label><div class="entryPair"><label>类型<select name="kind"><option value="expense">支出</option><option value="refund">退款</option><option value="transfer">转账（不计支出）</option></select></label><label>分类<select name="category" required></select></label></div><label hidden>细项<select name="subType"></select></label><label>日期<input name="date" type="date" required></label><label hidden id="tradePrice">股票单价（元 / 股）<input name="unitPrice" inputmode="decimal" placeholder="0.00"></label><label hidden id="tradeShares">本次买入股数<input name="shares" inputmode="numeric" maxlength="9"></label>
 <p class="hint" id="tradeHint" hidden></p><label>备注<input name="note" placeholder="选填"></label><div class="actions"><button type="button" id="delete" class="danger">删除记录</button><button class="primary" id="save">保存</button></div><p id="entryError" role="alert"></p></form></dialog><script type="module" src="app.js"></script></body></html>
