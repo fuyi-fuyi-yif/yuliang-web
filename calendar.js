@@ -14,6 +14,10 @@ export function monthGrid(month,rows){
   }
   return {days,offset:(first.getUTCDay()+6)%7};
 }
+// Fixed thresholds in cents keep the same color meaningful across months.
+export function heatLevel(cents){
+  return [0,5000,10000,20000,50000,100000].filter(limit=>cents>limit).length;
+}
 function compact(n){
   const v=Math.abs(n);
   return (n<0?'+':'')+(v>=1000000?(v/1000000).toFixed(1)+'万':v>=100000?String(Math.round(v/100)):String(v/100));
@@ -28,7 +32,7 @@ export function calendar(month,rows,selected){
     const text=d.spent?compact(d.spent):'';
     const label=[d.date,'消费 '+money(d.spent)+' 元',d.insurance?'年金 '+money(d.insurance):'',d.transfers?'转账 '+money(d.transfers):''].join(' ');
     return '<button type="button" data-date="'+d.date+'" aria-label="'+label+'" aria-pressed="'+(d===day)+'" class="'+
-      [d.date===now?'now':'',d.spent<0?'credit':'',d.date>now?'later':''].join(' ')+'"><b>'+(i+1)+'</b><span>'+text+'</span><i>'+
+      ['level'+heatLevel(d.spent),d.date===now?'now':'',d.spent<0?'credit':'',d.date>now?'later':''].join(' ')+'"><b>'+(i+1)+'</b><span>'+text+'</span><i>'+
       (d.insurance?'<em class="gold"></em>':'')+(d.transfers?'<em class="blue"></em>':'')+(d.count&&!d.insurance&&!d.transfers&&!d.spent?'<em></em>':'')+'</i></button>';
   }).join('');
   const visible=day?rows.filter(t=>t.date===selected):rows;

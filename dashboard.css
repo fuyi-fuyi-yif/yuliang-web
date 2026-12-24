@@ -77,8 +77,20 @@ article>h2{margin-bottom:12px}
 #days button.now{box-shadow:inset 0 0 0 1px #348363}
 #days button.later{color:#879991;background:#fafbf9}
 #days button.credit span{color:#9c5237}
-#days button[aria-pressed=true]{background:var(--pine);color:white;box-shadow:none}
-#days button[aria-pressed=true] span{color:#fff}
+.level1{--fill:#dff2e6;--ink:#174c3c}
+.level2{--fill:#afe2c8;--ink:#124334}
+.level3{--fill:#75c6a1;--ink:#0b362e}
+.level4{--fill:#348368;--ink:#fff}
+.level5{--fill:#145944;--ink:#fff}
+.level6{--fill:#082f2b;--ink:#fff}
+#days button:not(.level0),.heat-scale span{background:var(--fill);color:var(--ink)}
+#days button:not(.level0) span{color:inherit}
+#days button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #bd691a,inset 0 0 0 3px #fff}
+#days button.now b{text-decoration:underline;text-underline-offset:2px}
+#days em{box-shadow:0 0 0 .7px white}
+.heat-scale{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin:13px 3px 0;text-align:center;font-size:clamp(10px,2.8vw,12px)}
+.heat-scale span{padding:4px 0;border-radius:4px;font-weight:500}
+.legend{margin-top:9px}
 #days i{height:5px;display:flex;gap:3px}
 .legend{justify-content:center;gap:10px;font-size:11px;color:#60736a;margin:14px 0 0;flex-wrap:wrap}
 em{display:inline-block;width:6px;height:6px;border-radius:50%;background:#90af9d}

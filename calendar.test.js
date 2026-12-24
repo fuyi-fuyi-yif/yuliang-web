@@ -18,3 +18,8 @@ test('日历和概览使用同一口径，跨月、年金及转账不混入消�
   assert.deepEqual(days.map(d=>d.spent),m.days);
   assert.equal(m.premiums,600);assert.equal(m.spent,-120);
 });
+import {heatLevel} from './calendar.js';
+test('热力色阶按分计算，零消费和退款留白，跨月标准固定',()=>{
+  assert.deepEqual([-1,0,1,5000,5001,10000,10001,20000,20001,50000,50001,100000,100001].map(heatLevel),
+    [0,0,1,1,2,2,3,3,4,4,5,5,6]);
+});
