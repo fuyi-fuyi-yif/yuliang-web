@@ -125,14 +125,14 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
       const review = [target + '将由 ' + destination.transactions.length + ' 笔变为 ' + source.transactions.length + ' 笔。',
         '新增 ' + diff.added + ' 笔，修改 ' + diff.changed + ' 笔，移除 ' + diff.removed + ' 笔。'];
       if (diff.planChanged) review.push('预算或其他账本设置也会更新。');
-      review.push(backup ? '确认将本机账本备份到私有仓库？' : '确认恢复云端版本？可用「恢复上次保存前」撤销。');
+      review.push(backup ? '确认将本机账本备份到私有仓库？' : '恢复会覆盖本机账本，未备份的更改将丢失。确认继续？');
       if (!confirm(review.join('\n'))) {
         status.textContent = '已取消。';
         return;
       }
       if (backup) {
         const bytes = new TextEncoder().encode(JSON.stringify(local, null, 2));
-        if (bytes.length > limit) throw Error('账本超过 4 MB，请使用文件导出。');
+        if (bytes.length > limit) throw Error('账本超过 4 MB，暂无法备份到 GitHub。');
         await api(contents, {method:'PUT', body:JSON.stringify({
           message:'备份余量账本', branch:'main', sha:remote.sha, content:encode(bytes)
         })});

@@ -17,7 +17,7 @@ export function icon(key){
   return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';
 }
 export function badge(id){
-  const key=({weekday:'food',food:'food',weekend:'bag',home:'home',supplies:'home',transport:'travel',annuity:'chart',annuityAIA:'chart',criticalIllness:'shield',premiumMedical:'shield',cmbBuy:'chart',cmbFunding:'chart',free:'bag'})[id];
+  const key=({weekday:'food',food:'food',weekend:'bag',home:'home',supplies:'home',transport:'travel',annuity:'chart',annuityAIA:'chart',criticalIllness:'shield',premiumMedical:'shield',cmbTrade:'chart',cmbBuy:'chart',cmbFunding:'chart',free:'bag'})[id];
   const safe=Object.hasOwn(paths,key)?key:'more';
   return '<i class="badge '+safe+'">'+icon(safe)+'</i>';
 }

@@ -29,3 +29,31 @@ test('拒绝不规范的买入和转入',()=>{
  for(const bad of [{category:'cmbBuy',kind:'transfer',shares:0},{category:'cmbFunding',kind:'expense'}])
    assert.throws(()=>validateBroker({transactions:[bad]}));
 });
+const trade={date:end,category:'cmbTrade',amount:1300000,unitPrice:4200,shares:300,kind:'transfer'};
+test('招行单笔转入并买入，仅扣一次现金，剩余资金计入证券余额',()=>{
+  validateBroker({transactions:[trade]});
+  assert.equal(signed(trade),0);
+  assert.deepEqual(brokerView({...data,cn:'0'},[trade],null,end),{
+    funded:1300000,used:1260000,available:40000,added:300,shares:300,debit:1300000
+  });
+  const merged=brokerView(data,[...tx,trade],basis,end);
+  assert.equal(merged.available,42000);
+  assert.equal(merged.shares,310);
+  assert.equal(merged.debit,1300000);
+  assert.deepEqual(brokerView(data,[...tx,trade],basis,data.date),brokerView(data,tx,basis,end));
+});
+test('招行复合交易按分重算，快照当日已记余额与持股不重复扣加',()=>{
+  const edited={...trade,unitPrice:4277};
+  const view=brokerView({...data,date:end,cn:'310',fundingOffset:1300000,buyOffset:300},[...tx,edited],basis,end);
+  assert.equal(view.available,2000+16900);
+  assert.equal(view.debit,0);
+  assert.equal(view.shares,310);
+});
+test('招行转入额和股价限正整数分、股数限正整数，校验总价上限',()=>{
+  for(const key of ['amount','unitPrice','shares']){
+    for(const value of [undefined,0,-1,0.1,'1',Infinity,1e11+1]){
+      assert.throws(()=>validateBroker({transactions:[{...trade,[key]:value}]}));
+    }
+  }
+  assert.throws(()=>validateBroker({transactions:[{...trade,unitPrice:1e9}]}),/总额/);
+});

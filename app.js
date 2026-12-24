@@ -23,6 +23,14 @@ function catOptions(y){
   const existing=state.plans[y]?.categories??[];
   return primaryOptions(existing).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');}
 function populateSub(select,key,year,value='',filter=false){
+  if(!filter&&key===':trades'){
+    const id=editing?.category===value&&Object.hasOwn(trading,value)?value:'cmbTrade';
+    select.replaceChildren(new Option(trading[id],id));
+    select.required=false;
+    select.disabled=false;
+    select.hidden=select.parentElement.hidden=true;
+    return;
+  }
   const items=subOptions(state.plans[year]?.categories??[],key);
   if(filter&&key===':insurance')items.push({id:'pension',name:'减税保险'},{id:':other',name:'其他保险'});
   const required=!filter&&Object.hasOwn(sections,key);
@@ -81,24 +89,57 @@ $('#categories').innerHTML=r.filter(i=>!spentOnly||tx.some(t=>matches(t,i.id))||
      (hasBudget?'<div class="track"><progress class="'+(over?'over':'')+'" max="100" value="'+ratio+'"></progress></div>':'')+
      '<div class="rowtop"><small>'+(i.shared?'跨月专项 ':Object.hasOwn(policies,i.id)?'年金 ':'')+(hasBudget?'额度 ¥'+money(i.budget):'')+'</small><small class="'+(over?'negative':'')+'">'+caption+'</small></div></div></div>';
  }).join('')||'<p class="empty">本月暂无匹配的分类</p>';
-$('#empty').textContent=state.transactions.length?'':'点左上角「余量」导入旧账本，或直接记一笔。';const selected=$('#filter').value;$('#filter').innerHTML='<option value="">全部类型</option>'+catOptions(y);$('#filter').value=[...$('#filter').options].some(o=>o.value===selected)?selected:'';populateSub($('#subFilter'),$('#filter').value,y,$('#subFilter').value,true);renderList();$('#year').textContent=y;const annuity=(p?.categories??[]).filter(c=>['annuity','annuityAIA'].includes(c.id)).reduce((a,c)=>a+c.annual,0);$('#savingsBreakdown').textContent=p?'年度储蓄目标 ¥'+money(p.savings+annuity)+'＝年金 ¥'+money(annuity)+'＋现金 ¥'+money(p.savings):'';$('#budget').elements.income.value=p?p.income/100:0;$('#budget').elements.savings.value=p?p.savings/100:0;$('#budgetItems').innerHTML=(p?.categories??[]).map(c=>`<div class="budgetrow" data-id="${esc(c.id)}"><label>分类名称<input class="catname" value="${esc(c.name)}" required></label><label>年度预算（元）<input class="catamount" inputmode="decimal" value="${c.annual/100}" required></label></div>`).join('');$('#remaining').hidden=!state.remainingPlan;$('#remainingItems').innerHTML=(state.remainingPlan?.items??[]).map(i=>`<label>${esc(i.name)}（元）<input data-id="${esc(i.id)}" value="${i.amount/100}" inputmode="decimal" required></label>`).join('');$('#pension').checked=state.remainingPlan?.pensionPaidThroughYear===true;}
+$('#empty').textContent=state.transactions.length?'':'点左上角「余量」从 GitHub 恢复账本，或直接记一笔。';const selected=$('#filter').value;$('#filter').innerHTML='<option value="">全部类型</option>'+catOptions(y);$('#filter').value=[...$('#filter').options].some(o=>o.value===selected)?selected:'';populateSub($('#subFilter'),$('#filter').value,y,$('#subFilter').value,true);renderList();$('#year').textContent=y;const annuity=(p?.categories??[]).filter(c=>['annuity','annuityAIA'].includes(c.id)).reduce((a,c)=>a+c.annual,0);$('#savingsBreakdown').textContent=p?'年度储蓄目标 ¥'+money(p.savings+annuity)+'＝年金 ¥'+money(annuity)+'＋现金 ¥'+money(p.savings):'';$('#budget').elements.income.value=p?p.income/100:0;$('#budget').elements.savings.value=p?p.savings/100:0;$('#budgetItems').innerHTML=(p?.categories??[]).map(c=>`<div class="budgetrow" data-id="${esc(c.id)}"><label>分类名称<input class="catname" value="${esc(c.name)}" required></label><label>年度预算（元）<input class="catamount" inputmode="decimal" value="${c.annual/100}" required></label></div>`).join('');$('#remaining').hidden=!state.remainingPlan;$('#remainingItems').innerHTML=(state.remainingPlan?.items??[]).map(i=>`<label>${esc(i.name)}（元）<input data-id="${esc(i.id)}" value="${i.amount/100}" inputmode="decimal" required></label>`).join('');$('#pension').checked=state.remainingPlan?.pensionPaidThroughYear===true;}
 function renderList(){const month=$('#month').value,p=state.plans[month.slice(0,4)],cat=$('#filter').value;let date='';const results=state.transactions.filter(t=>t.date.startsWith(month)&&matches(t,cat,$('#subFilter').value)).sort((a,b)=>b.date.localeCompare(a.date));
 if(listMonth!==month){
   listMonth=month;
   selectedDay=cat?'':month===today().slice(0,7)?today():results[0]?.date||month+'-01';
 }
 const visible=calendar(month,results,selectedDay);
-$('#transactions').innerHTML=visible.map(t=>{const head=!selectedDay&&t.date!==date?`<div class="datehead">${esc(t.date)}</div>`:'';date=t.date;return head+`<div class="tx ${t.kind}" role="button" tabindex="0" data-id="${esc(t.id)}">${badge(t.category)}<div><strong>${esc(t.merchant)}</strong>${t.category==='cmbFunding'&&t.settledShares?'<div class="tradeDetail">买入招商银行 '+esc(t.settledShares)+' 股</div>':t.category==='cmbBuy'?'<div class="tradeDetail">买入 '+esc(t.shares)+' 股</div>':''}<small>${esc(coverType(t)||policies[t.category]||p?.categories.find(c=>c.id===t.category)?.name||defaults[t.category]||'自由消费')} ${t.note?' · '+esc(t.note):''}</small></div><div class="amount">${t.kind==='refund'?'-':''}¥${money(t.amount)}<small>${{expense:'支出',refund:'退款',transfer:'转账'}[t.kind]}</small></div></div>`;}).join('')||'<p class="empty">暂无匹配记录</p>';}
+$('#transactions').innerHTML=visible.map(t=>{const head=!selectedDay&&t.date!==date?`<div class="datehead">${esc(t.date)}</div>`:'';date=t.date;return head+`<div class="tx ${t.kind}" role="button" tabindex="0" data-id="${esc(t.id)}">${badge(t.category)}<div><strong>${esc(t.merchant)}</strong>${t.category==='cmbTrade'?'<div class="tradeDetail">¥'+money(t.unitPrice)+' × '+esc(t.shares)+' 股 · 买入 ¥'+money(t.unitPrice*t.shares)+'</div>':t.category==='cmbFunding'&&t.settledShares?'<div class="tradeDetail">买入招商银行 '+esc(t.settledShares)+' 股</div>':t.category==='cmbBuy'?'<div class="tradeDetail">买入 '+esc(t.shares)+' 股</div>':''}<small>${t.category==='cmbTrade'?'证券投资':esc(coverType(t)||policies[t.category]||p?.categories.find(c=>c.id===t.category)?.name||defaults[t.category]||'自由消费')} ${t.note?' · '+esc(t.note):''}</small></div><div class="amount">${t.kind==='refund'?'-':''}¥${money(t.amount)}<small>${t.category==='cmbTrade'?'转入':{expense:'支出',refund:'退款',transfer:'转账'}[t.kind]}</small></div></div>`;}).join('')||'<p class="empty">暂无匹配记录</p>';}
+function tradeAmounts(f){
+  const amount=cents(f.amount.value.trim()),price=cents(f.unitPrice.value.trim());
+  if(!amount||!price)throw Error('转入金额和股票单价须大于零');
+  if(!/^[1-9]\d{0,8}$/.test(f.shares.value))throw Error('股数须为正整数');
+  const shares=Number(f.shares.value),cost=price*shares;
+  if(!Number.isSafeInteger(cost)||cost>1e11)throw Error('买入金额超出范围');
+  const rows=state.transactions.filter(t=>t.id!==editing?.id);
+  const before=broker(rows,state.cmbBasis,f.date.value).available;
+  return {amount,price,shares,cost,after:before+amount-cost};
+}
+function previewTrade(){
+  const f=$('#entry').elements;
+  if(f.subType.value!=='cmbTrade')return;
+  const hint=$('#tradeHint');
+  $('#entryError').textContent='';
+  hint.textContent='按单价 × 股数计算买入金额，不含手续费。';
+  if(!f.amount.value||!f.unitPrice.value||!f.shares.value)return;
+  try{
+    const {cost,after}=tradeAmounts(f);
+    hint.textContent='买入 ¥'+money(cost)+' · '+(after<0?'还差 ¥':'预计证券余款 ¥')+money(Math.abs(after))+'（未计手续费）';
+  }catch(err){hint.textContent=err.message;}
+}
 function tradeForm(){
-  const f=$('#entry').elements,key=f.subType.value||f.category.value,buy=key==='cmbBuy',trade=Object.hasOwn(trading,key);
+  const form=$('#entry'),f=form.elements,key=f.subType.value||f.category.value;
+  const combined=key==='cmbTrade',trade=Object.hasOwn(trading,key),buy=key==='cmbBuy'||combined;
   if(trade)f.kind.value='transfer';else if(f.kind.disabled)f.kind.value='expense';
   f.kind.disabled=trade;
+  f.kind.parentElement.hidden=trade;
+  f.date.parentElement.hidden=combined;
+  form.classList.toggle('stockEntry',trade);
+  $('#tradeName').hidden=!trade;
+  $('#tradeName').textContent=trade?trading[key]+' · '+f.date.value:'';
+  $('#amountLabel').textContent=combined?'转入金额（元）':'金额（元）';
+  $('#tradePrice').hidden=!combined;
+  f.unitPrice.required=combined;
   $('#tradeShares').hidden=!buy;
   f.shares.required=buy;
   $('#tradeHint').hidden=!trade;
-  $('#tradeHint').textContent=buy?'金额填写含费用的实际扣款，扣证券现金并增加持股。':'从银行转入证券账户，单独统计，不占生活预算。';
+  $('#tradeHint').textContent=buy?'历史买入记录，金额含费用。':'历史转入记录，单独统计，不占生活预算。';
+  previewTrade();
 }
-function openEntry(id){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category:'free'};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['merchant','note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';setEntryType(t.category);$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';$('#editor').showModal();fitEditor();f.scrollTop=0;}
+$('#entry').addEventListener('input',previewTrade);
+function openEntry(id){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category:'free'};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';f.elements.unitPrice.value=t.unitPrice?t.unitPrice/100:'';setEntryType(t.category);$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';$('#editor').showModal();fitEditor();f.scrollTop=0;}
 function fitEditor(){
   const dialog=$('#editor'),view=window.visualViewport;
   if(!dialog.open||!view)return;
@@ -111,7 +152,6 @@ function fitEditor(){
 }
 window.visualViewport?.addEventListener('resize',fitEditor);
 window.visualViewport?.addEventListener('scroll',fitEditor);
-function download(x){const url=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`余量账本-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function init(){try{const saved=await read('current');state=saved?validate(saved):blank();$('#month').value=today().slice(0,7);render();$('#offline').textContent='本地保存已就绪';}catch(e){msg('账本读取失败，已停止编辑以保护数据：'+e.message);document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);return;}
 for(const b of document.querySelectorAll('nav button')){
   b.insertAdjacentHTML('afterbegin',icon(b.dataset.tab));
@@ -156,24 +196,25 @@ $('#daily').addEventListener('click',e=>{
 $('#add').onclick=()=>openEntry();
 $('#entry').elements.category.onchange=e=>setEntryType(e.target.value);
 $('#entry').elements.subType.onchange=tradeForm;
-for(const b of document.querySelectorAll('[data-trade]'))b.onclick=()=>{
-  openEntry();
-  const key=b.dataset.trade;
-  setEntryType(key);
-  $('#entry').elements.merchant.value=trading[key];
-  tradeForm();
-};
 for(const b of document.querySelectorAll('[data-policy]'))b.onclick=()=>{
   openEntry();
   const key=b.dataset.policy;
   setEntryType(key);
-  $('#entry').elements.merchant.value=policies[key];
+
 };
 $('#close').onclick=()=>$('#editor').close();$('#categories').onclick=e=>{const c=e.target.closest('[data-category]');if(c){filterBy(sectionOf(c.dataset.category),c.dataset.category);tab('list');}};$('#transactions').onclick=e=>{const t=e.target.closest('[data-id]');if(t)openEntry(t.dataset.id);};for(const id of ['categories','transactions'])$('#'+id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click();}};
-$('#entry').elements.date.onchange=e=>{const select=$('#entry').elements.category,previous=$('#entry').elements.subType.value||select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));setEntryType(previous);};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:f.get('merchant').trim()||e.target.elements[f.get('subType')?'subType':'category'].selectedOptions[0].textContent.slice(0,200),amount:cents(f.get('amount')),category:f.get('subType')||f.get('category'),kind:f.get('kind'),note:f.get('note')};if(t.category!=='cmbFunding')delete t.settledShares;
+$('#entry').elements.date.onchange=e=>{const select=$('#entry').elements.category,previous=$('#entry').elements.subType.value||select.value;select.innerHTML=catOptions(e.target.value.slice(0,4));setEntryType(previous);};$('#entry').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),next=structuredClone(state),date=f.get('date'),year=date.slice(0,4);if(!next.plans[year])next.plans[year]=blank(year).plans[year];const t={...editing,id:editing?.id??crypto.randomUUID(),date,merchant:editing?.category===(f.get('subType')||f.get('category'))?editing.merchant:e.target.elements[f.get('subType')?'subType':'category'].selectedOptions[0].textContent.slice(0,200),amount:cents(f.get('amount')),category:f.get('subType')||f.get('category'),kind:f.get('kind'),note:f.get('note')};if(t.category!=='cmbFunding')delete t.settledShares;
+if(t.category!=='cmbTrade')delete t.unitPrice;
 if(Object.hasOwn(trading,t.category)){
   t.kind='transfer';
-  if(t.category==='cmbBuy'){
+  if(t.category==='cmbTrade'){
+    const {price,shares,after}=tradeAmounts(e.target.elements);
+    if(after<0)throw Error('证券余额不足，还差 ¥'+money(-after));
+    t.unitPrice=price;
+    t.shares=shares;
+    t.merchant=trading.cmbTrade;
+    delete t.reconciled;
+  }else if(t.category==='cmbBuy'){
     if(!/^[1-9]\d{0,8}$/.test(f.get('shares')))throw Error('买入股数请填正整数');
     t.shares=Number(f.get('shares'));
     delete t.reconciled;
@@ -184,9 +225,7 @@ if(Object.hasOwn(trading,t.category)){
 if(Object.hasOwn(defaults,t.category)&&!next.plans[year].categories.some(c=>c.id===t.category)){
   next.plans[year].categories.push({id:t.category,name:defaults[t.category],annual:0,group:Object.hasOwn(policies,t.category)?'长期储蓄':'日常',period:'annual',note:''});
 }
-const index=next.transactions.findIndex(x=>x.id===t.id);if(index>=0)next.transactions[index]=t;else next.transactions.push(t);await commit(next);$('#month').value=listMonth=date.slice(0,7);if(!matches(t,$('#filter').value,$('#subFilter').value))filterBy('');selectedDay=date;render();$('#editor').close();msg('已保存到本机');}catch(err){$('#entryError').textContent=err.message;}};$('#delete').onclick=async()=>{if(!editing||!confirm('删除这笔记录？可通过「恢复上次保存前」撤销。'))return;try{const next=structuredClone(state);next.transactions=next.transactions.filter(t=>t.id!==editing.id);await commit(next);$('#editor').close();msg('已删除');}catch(e){$('#entryError').textContent=e.message;}};
-$('#export').onclick=()=>download(state);$('#import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>4*1024*1024)throw Error('文件超过 4 MB');const next=validate(JSON.parse(await f.text()));if(!confirm(`导入 ${next.transactions.length} 笔记录，并替换本机账本？原账本会保留一次恢复副本。`))return;await commit(next);if(next.transactions.length)$('#month').value=[...next.transactions].sort((a,b)=>b.date.localeCompare(a.date))[0].date.slice(0,7);render();msg('导入完成，数据仅保存在当前设备。建议立即导出一份备份。');navigator.storage?.persist?.().catch(()=>{});}catch(err){msg('导入失败，原账本保留：'+err.message);}finally{e.target.value='';}};
-$('#undo').onclick=async()=>{try{const old=await read('previous');if(!old){msg('暂无可恢复副本');return;}if(confirm('恢复到上一次保存之前？当前版本也会保留为恢复副本。')){await commit(old);msg('已恢复上一次保存前的账本');}}catch(e){msg('恢复失败：'+e.message);}};
+const index=next.transactions.findIndex(x=>x.id===t.id);if(index>=0)next.transactions[index]=t;else next.transactions.push(t);await commit(next);$('#month').value=listMonth=date.slice(0,7);if(!matches(t,$('#filter').value,$('#subFilter').value))filterBy('');selectedDay=date;render();$('#editor').close();msg('已保存到本机');}catch(err){$('#entryError').textContent=err.message;}};$('#delete').onclick=async()=>{if(!editing||!confirm('确认删除这笔记录？此操作无法直接撤销。'))return;try{const next=structuredClone(state);next.transactions=next.transactions.filter(t=>t.id!==editing.id);await commit(next);$('#editor').close();msg('已删除');}catch(e){$('#entryError').textContent=e.message;}};
 $('#newCategory').onclick=()=>{const el=document.createElement('div');el.className='budgetrow';el.dataset.id=crypto.randomUUID();el.innerHTML='<label>分类名称<input class="catname" required></label><label>年度预算（元）<input class="catamount" value="0" inputmode="decimal" required></label>';$('#budgetItems').append(el);};$('#budget').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state),y=$('#month').value.slice(0,4),p=next.plans[y]??blank(y).plans[y];p.income=cents(e.target.elements.income.value);p.savings=cents(e.target.elements.savings.value);p.categories=[...document.querySelectorAll('.budgetrow')].map(el=>({...p.categories.find(c=>c.id===el.dataset.id),id:el.dataset.id,name:el.querySelector('.catname').value.trim(),annual:cents(el.querySelector('.catamount').value),period:p.categories.find(c=>c.id===el.dataset.id)?.period??'monthly',group:p.categories.find(c=>c.id===el.dataset.id)?.group??'日常',note:p.categories.find(c=>c.id===el.dataset.id)?.note??''}));next.plans[y]=p;await commit(next);msg('年度预算已保存');}catch(err){msg('保存失败：'+err.message);}};
 $('#remaining').onsubmit=async e=>{e.preventDefault();try{const next=structuredClone(state);for(const input of document.querySelectorAll('#remainingItems input'))next.remainingPlan.items.find(i=>i.id===input.dataset.id).amount=cents(input.value);next.remainingPlan.pensionPaidThroughYear=$('#pension').checked;await commit(next);msg('年底计划已保存');}catch(err){msg(err.message);}};
 const backup=$('#backupDialog');

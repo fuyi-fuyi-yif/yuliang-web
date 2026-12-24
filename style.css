@@ -36,7 +36,7 @@ nav button:last-child{flex:1.6}
 #assetNotes:empty,#assetStatus:empty{display:none}
 #quotes small{display:block}
 #assetDetails .section-title h2{margin:0}
-#marketStatus,#loanNote{margin-bottom:0}
+#marketStatus{margin-bottom:0}
 #assetForm input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:#174f43;vertical-align:middle;margin:0 5px 0 0}
 #assetForm label:has(input[type=checkbox]){padding:8px 0}
 
@@ -53,3 +53,6 @@ nav button:last-child{flex:1.6}
 #editor .amount-field input{font-size:28px;padding:9px 12px}
 #editor .actions{margin-top:12px;padding-bottom:env(safe-area-inset-bottom)}
 #entryError:empty{display:none}
+#entry.stockEntry .entryPair{grid-template-columns:1fr}
+#tradeName{display:block;color:#174f43;margin:8px 0 12px}
+.stockEntry #tradeHint{background:#e6f1e9;color:#174f43;padding:12px;border-radius:12px}

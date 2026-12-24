@@ -53,7 +53,6 @@ function setupAssetTabs(details){
     ['overview','总览','allocationCard','assetTrend'],
     ['stocks','股票','brokerCard','priceCard'],
     ['insurance','保险与年金','insuranceCard'],
-    ['debt','负债','loanCard']
   ];
   const entries=groups.map(([id,label,...cards],index)=>{
     const tab=document.createElement('button'),panel=document.createElement('div');
@@ -175,7 +174,6 @@ export async function setupAssets(read,save,getTx,getBasis){
     const t=data&&estimate(data);
     el('assetTotal').textContent=t?yuan(t.total):'待录入';
     el('assetNet').textContent=t?yuan(t.net):'—';
-    el('assetDebt').textContent=t?yuan(t.debt):'—';
     el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'还没有资产快照';
     showTabs(!!t);
     showCover();
@@ -186,12 +184,12 @@ export async function setupAssets(read,save,getTx,getBasis){
     const a=t.account;
     const market=t.items[1][1];
     el('brokerRows').innerHTML=[
-      ['累计转入',a.funded],['累计买入支出（含费用）',a.used],
+      ['累计转入',a.funded],['累计买入金额',a.used],
       ['证券账户余款',a.available],['招行市值 · '+a.shares+' 股',market],
       ['证券账户合计',market+a.available]
     ].map(line).join('');
     el('brokerHint').textContent=[
-      '总资产仅计股票市值和证券余款。入金后另记买入，无需再加股数。',
+      '总资产计入股票市值和证券余款。按单价和股数记账的买入金额未含手续费。',
       !data.linkCash?'现金联动已关闭，请自行核对银行余额。':'',
       a.available<0?'证券余款为负，请检查转入和买入记录。':''
     ].join(' ');
@@ -224,9 +222,7 @@ export async function setupAssets(read,save,getTx,getBasis){
     }
     button.hidden=data.syncMarket===false;
     if(button.hidden)note.textContent='自动行情已关闭';
-    el('loanNote').textContent=data.autoLoan&&Number(data.mortgage)?'每月 '+data.day+' 日按 '+data.rate+'% 估算本金，实际余额以银行为准。':'';
     renderAllocation(el('assetItems'),t.items);
-    el('assetLoans').innerHTML=t.loans.filter(i=>i[1]).map(line).join('')||'暂无负债';
     el('assetNotes').textContent=[
       data.linkCash?'记账对现金的影响 '+yuan(t.adjustment)+'。':'',
       t.items[0][1]<0?'现金余额为负，请核对起算余额或补充收入。':'',
