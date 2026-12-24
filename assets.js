@@ -43,10 +43,68 @@ export function calculate(snapshot,tx=[]) {
   ],loans:[['信用卡待还',a.card],['个人借款',a.loan],['房贷剩余本金',a.mortgage],['其他负债',a.debt]],paid:policy.paid,policy};
 }
 
+function setupAssetTabs(details){
+  const tabs=document.createElement('div');
+  tabs.className='asset-tabs';
+  tabs.setAttribute('role','tablist');
+  tabs.setAttribute('aria-label','资产分类');
+  details.before(tabs);
+  const groups=[
+    ['overview','总览','allocationCard','assetTrend'],
+    ['stocks','股票','brokerCard','priceCard'],
+    ['insurance','保险与年金','insuranceCard'],
+    ['debt','负债','loanCard']
+  ];
+  const entries=groups.map(([id,label,...cards],index)=>{
+    const tab=document.createElement('button'),panel=document.createElement('div');
+    tab.type='button';
+    tab.dataset.assetTab=id;
+    tab.id='asset-tab-'+id;
+    tab.textContent=label;
+    tab.setAttribute('role','tab');
+    panel.id='asset-panel-'+id;
+    panel.className='asset-panel';
+    panel.tabIndex=0;
+    panel.setAttribute('aria-labelledby',tab.id);
+    tab.setAttribute('aria-controls',panel.id);
+    panel.append(...cards.map(key=>document.getElementById(key)));
+    tabs.append(tab);
+    details.append(panel);
+    tab.onclick=()=>select(id);
+    tab.onkeydown=e=>{
+      const n=groups.length;
+      const next={ArrowLeft:(index+n-1)%n,ArrowRight:(index+1)%n,Home:0,End:n-1}[e.key];
+      if(next===undefined)return;
+      e.preventDefault();
+      entries[next].tab.focus();
+      select(entries[next].id);
+    };
+    return {tab,panel,id};
+  });
+  let active='overview';
+  function select(id){
+    active=id;
+    for(const item of entries){
+      const selected=id===item.id;
+      item.tab.setAttribute('aria-selected',String(selected));
+      item.tab.tabIndex=selected?0:-1;
+      item.panel.hidden=!selected;
+    }
+  }
+  return hasSnapshot=>{
+    tabs.hidden=!hasSnapshot;
+    for(const {panel} of entries)panel.setAttribute('role',hasSnapshot?'tabpanel':'region');
+    if(hasSnapshot)select(active);
+    else for(const item of entries)item.panel.hidden=item.id!=='insurance';
+    details.hidden=false;
+  };
+}
+
 export async function setupAssets(read,save,getTx,getBasis){
   const el=id=>document.getElementById(id);
   const form=el('assetForm'), status=el('assetStatus');
   const date=el('assetDate');
+  const showTabs=setupAssetTabs(el('assetDetails'));
   date.max=today();
   el('assetFields').innerHTML=groups.map(([title,labels])=>
     '<h3>'+title+'</h3><div class="asset-grid">'+Object.entries(labels).map(([key,label])=>
@@ -119,8 +177,7 @@ export async function setupAssets(read,save,getTx,getBasis){
     el('assetNet').textContent=t?yuan(t.net):'—';
     el('assetDebt').textContent=t?yuan(t.debt):'—';
     el('assetStamp').textContent=t?today()+' · 余额起算于 '+data.date:'还没有资产快照';
-    for(const card of el('assetDetails').children)card.hidden=!t&&card.id!=='insuranceCard';
-    el('assetDetails').hidden=false;
+    showTabs(!!t);
     showCover();
     if(!t)el('policyInfo').textContent='仅列账本中的保费，导入资产快照后可查看历史累计年金。';
     el('editAssets').textContent=t?'更新资产':'录入资产';

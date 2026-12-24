@@ -39,3 +39,18 @@ nav button:last-child{flex:1.6}
 #marketStatus,#loanNote{margin-bottom:0}
 #assetForm input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:#174f43;vertical-align:middle;margin:0 5px 0 0}
 #assetForm label:has(input[type=checkbox]){padding:8px 0}
+
+#list .filters{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#list .filters select{max-width:none;width:100%;min-width:0}
+#subFilter{grid-column:1/-1}
+#insuranceFilter[aria-pressed=true]{background:#174f43;color:#fff}
+#editor[open]{display:flex;flex-direction:column;top:calc(var(--view-top,0px) + 10px);max-height:calc(var(--view-height,100dvh) - 20px);overflow:hidden;padding:0}
+#entry{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:0 18px 8px;scroll-padding:58px 0 10px}
+#editor .section-title{top:0;padding:8px 0}
+#editor .entryPair{display:grid;grid-template-columns:2fr 3fr;gap:10px}
+#editor .entryPair label{min-width:0;margin:0}
+#editor .amount-field{margin:4px 0 12px}
+#editor input,#editor select{min-width:0;width:100%;max-width:100%;scroll-margin:4px;font-size:16px}
+#editor .amount-field input{font-size:28px;padding:9px 12px}
+#editor .actions{margin-top:12px;padding-bottom:env(safe-area-inset-bottom)}
+#entryError:empty{display:none}
