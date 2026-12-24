@@ -1,0 +1,55 @@
+.allocation-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.allocation-ring {
+  position: relative;
+  width: min(100%, 174px);
+  justify-self: center;
+  color: #105849;
+}
+.allocation-ring > svg { display: block; width: 100%; height: auto }
+.allocation-center {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: #fafaf6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  text-align: center;
+}
+.allocation-share { font-size: 23px; letter-spacing: -.6px; line-height: 1.15 }
+.allocation-label { max-width: 84%; color: #48655b; line-height: 1.35; overflow-wrap: anywhere }
+.allocation-list { list-style: none; margin: 0; padding: 0; min-width: 0 }
+.allocation-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 9px;
+  padding: 11px 0;
+  color: #284b40;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.allocation-row + .allocation-row { border-top: 1px solid #edf0e9 }
+.allocation-amount { grid-column: 2 / -1; color: #105849; font-weight: 600 }
+.allocation-pct { grid-column: 3; grid-row: 1; color: #536e62; font-size: 12px; text-align: right }
+.allocation-negative, .allocation-negative .allocation-amount, .allocation-negative .allocation-pct { color: #a4422b }
+.allocation-note { margin: 8px 0 0; color: #785033; font-size: 12px; line-height: 1.6 }
+@container (min-width: 350px) {
+  .allocation-row { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1.1fr) 56px }
+  .allocation-amount { grid-column: 3; text-align: right }
+  .allocation-pct { grid-column: 4 }
+}
+@media (min-width: 640px) {
+  .allocation-panel { grid-template-columns: 30% minmax(0, 1fr); gap: 24px }
+  .allocation-ring { width: min(100%, 204px) }
+}

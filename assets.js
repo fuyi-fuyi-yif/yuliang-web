@@ -1,3 +1,4 @@
+import {renderAllocation} from './allocation.js';
 import {brokerView,broker} from './broker.js';
 import {insurance,premiums} from './insurance.js';
 import {balances,spending} from './balances.js';
@@ -148,9 +149,7 @@ export async function setupAssets(read,save,getTx,getBasis){
     button.hidden=data.syncMarket===false;
     if(button.hidden)note.textContent='自动行情已关闭';
     el('loanNote').textContent=data.autoLoan&&Number(data.mortgage)?'每月 '+data.day+' 日按 '+data.rate+'% 估算本金，实际余额以银行为准。':'';
-    const positive=t.items.reduce((sum,[,v])=>sum+Math.max(0,v),0);
-    el('assetItems').innerHTML=t.items.filter(i=>i[1]).map(([name,n])=>
-      line([name,n])+'<progress aria-label="'+name+'占比" max="'+(positive||1)+'" value="'+Math.max(0,n)+'"></progress>').join('')||'暂无资产';
+    renderAllocation(el('assetItems'),t.items);
     el('assetLoans').innerHTML=t.loans.filter(i=>i[1]).map(line).join('')||'暂无负债';
     el('assetNotes').textContent=[
       data.linkCash?'记账对现金的影响 '+yuan(t.adjustment)+'。':'',
