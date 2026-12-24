@@ -1,5 +1,5 @@
-const CACHE = 'yuliang-web-v1.9';
-const FILES = ['./', './index.html', './app.js', './assets.js', './loan.js', './balances.js', './market.js', './trend.js', './trend.css', './core.js', './cloud.js', './style.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'yuliang-web-v1.10';
+const FILES = ['./', './index.html', './app.js', './assets.js', './insurance.js', './loan.js', './balances.js', './market.js', './trend.js', './trend.css', './core.js', './cloud.js', './style.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => event.waitUntil(
   caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())
 ));

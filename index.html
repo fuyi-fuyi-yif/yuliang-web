@@ -17,6 +17,8 @@
       <label>余额起算日<input type="date" id="assetDate" name="date" required></label>
       <p class="hint">金额单位为元，留空不计入。填写起算日的现金与剩余本金。重新核对余额时请同步修改起算日。</p>
       <div id="assetFields"></div>
+      <label>年金起算日<input id="premiumStart" type="date" name="premiumStart" required></label>
+      <p class="hint">期初年金填写截至该日已缴的总额，含当日已入账部分。此后请直接记缴费，不用再改期初。未填年金现金价值时按累计保费估算，填入后按现金价值计入一次。保障险仅计可核实的现金价值。</p>
       <h3>自动更新</h3>
       <label><input type="checkbox" id="syncMarket" checked> 刷新页面时获取最新报价</label>
       <label><input type="checkbox" id="linkCash" checked> 用记账流水调整现金</label>
@@ -35,6 +37,12 @@
     </article>
   </form>
   <div id="assetDetails" hidden>
+    <article id="insuranceCard">
+      <h2>保险与年金</h2>
+      <div id="policyRows"></div>
+      <p class="hint" id="policyInfo"></p>
+      <div class="actions"><button data-policy="annuity">＋ 大都会缴费</button><button data-policy="annuityAIA">＋ 友邦缴费</button></div>
+    </article>
     <article id="assetTrend"></article>
     <article><div class="section-title"><h2>行情与汇率</h2><button id="refreshQuotes">刷新行情</button></div>
       <div id="quotes"></div><p id="marketStatus" class="hint" role="status"></p>

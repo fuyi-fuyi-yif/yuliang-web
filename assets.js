@@ -1,3 +1,4 @@
+import {insurance,premiums} from './insurance.js';
 import {balances,spending} from './balances.js';
 import {fetchPrices} from './market.js';
 import {renderTrend} from './trend.js';
@@ -6,18 +7,18 @@ import {cents,money,today} from './core.js';
 const groups = [
   ['现金与其他资产',{cash:'现金及存款',other:'理财及其他金融资产',home:'房产估值'}],
   ['股票 · 备用报价',{cn:'招商银行（股）',cnPrice:'每股价格（元）',us:'美光（股）',usPrice:'每股价格（美元）',fx:'美元兑人民币汇率'}],
-  ['年金 · 仅现金价值计入总资产',{paid:'累计已缴保费',value:'保单现金价值合计'}],
+  ['保险与年金',{paid:'期初年金已缴合计',aiaPaid:'其中友邦（选填）',value:'年金现金价值合计',protection:'其他保单现金价值'}],
   ['负债',{card:'信用卡待还',loan:'个人借款',mortgage:'房贷剩余本金',debt:'其他负债'}]
 ];
 const fields = Object.assign({},...groups.map(g=>g[1]));
 const yuan = n => '¥' + money(n);
-export function calculate(snapshot) {
+export function calculate(snapshot,tx=[]) {
   if(snapshot?.format!=='yuliang-assets-1' || !/^20\d\d-\d\d-\d\d$/.test(snapshot.date) ||
      isNaN(Date.parse(snapshot.date)) || new Date(snapshot.date).toISOString().slice(0,10)!==snapshot.date ||
      snapshot.date>today()) throw Error('请检查资产文件和估值日期');
   const a = {};
   for(const k of Object.keys(fields)){
-    const v=snapshot[k];
+    const v=snapshot[k]??(['aiaPaid','protection'].includes(k)?'':undefined);
     if(typeof v!=='string') throw Error('资产文件缺少有效的'+fields[k]);
     if(k==='fx'){
       if(v && !/^\d{1,4}(\.\d{1,6})?$/.test(v)) throw Error('汇率最多保留六位小数');
@@ -30,13 +31,14 @@ export function calculate(snapshot) {
   if(a.cn&&!a.cnPrice || a.us&&(!a.usPrice||!a.fx)) throw Error('请补全持仓对应的股价及汇率');
   const cn=a.cn*a.cnPrice;
   const us=Number((BigInt(a.us)*BigInt(a.usPrice)*BigInt(a.fx)+500000n)/1000000n);
-  const total=a.cash+a.other+a.home+a.value+cn+us;
+  const policy=insurance(snapshot,tx,today());
+  const total=a.cash+a.other+a.home+policy.amount+a.protection+cn+us;
   if(!Number.isSafeInteger(total)) throw Error('持仓金额超出范围');
   const debt=a.card+a.loan+a.mortgage+a.debt;
   return {total,debt,net:total-debt,items:[
     ['现金及存款',a.cash],['招商银行',cn],['美光 · 折合人民币',us],['其他金融资产',a.other],
-    ['保单现金价值',a.value],['房产估值',a.home]
-  ],loans:[['信用卡待还',a.card],['个人借款',a.loan],['房贷剩余本金',a.mortgage],['其他负债',a.debt]],paid:a.paid};
+    [policy.actual?'年金现金价值':'年金 · 已缴保费估算',policy.amount],['其他保单现金价值',a.protection],['房产估值',a.home]
+  ],loans:[['信用卡待还',a.card],['个人借款',a.loan],['房贷剩余本金',a.mortgage],['其他负债',a.debt]],paid:policy.paid,policy};
 }
 
 export async function setupAssets(read,save,getTx){
@@ -60,7 +62,7 @@ export async function setupAssets(read,save,getTx){
     if(data.syncMarket!==false)for(const k in labels){
       if(cache[k])adjusted[k]=cache[k].value;
     }
-    const t=calculate(adjusted);
+    const t=calculate(adjusted,getTx());
     const {mortgage,cash,adjustment}=balances(data,getTx(),today());
     t.total+=adjustment;
     t.debt+=mortgage-t.loans[2][1];
@@ -97,6 +99,20 @@ export async function setupAssets(read,save,getTx){
     el('editAssets').textContent=t?'更新资产':'录入资产';
     el('exportAssets').disabled=!t;
     if(!t) return;
+    const p=t.policy;
+    const rows=p.aia===null
+      ?[['期初合计',p.initial],['大都会净缴费',p.changes.annuity],['友邦净缴费',p.changes.annuityAIA]]
+      :[['大都会累计保费',p.met],['友邦累计保费',p.aia]];
+    rows.push(['年金已缴合计',p.paid]);
+    if(p.actual)rows.push(['年金现金价值',p.amount]);
+    el('policyRows').innerHTML=rows.map(line).join('');
+    el('policyInfo').textContent=[
+      '起算于 '+p.start+'。',
+      p.actual?'按手填现金价值计入，缴费后请核对最新现金价值。':'按已缴保费估算，不代表退保可得金额。',
+      data.linkCash?'缴费同步扣减现金，退款反向调整。':'现金联动已关闭。',
+      '医疗和重疾保费只计支出。',
+      p.paid<0||p.aia<0||p.met<0?'退款超过已缴金额，请核对期初与分类。':''
+    ].join('');
     const day=today();
     history=[...history.filter(row=>row.date<day),{date:day,total:t.total,net:t.net}].slice(-365);
     renderTrend(el('assetTrend'),history);
@@ -120,8 +136,7 @@ export async function setupAssets(read,save,getTx){
     el('assetNotes').textContent=[
       data.linkCash?'记账对现金的影响 '+yuan(t.adjustment)+'。':'',
       t.items[0][1]<0?'现金余额为负，请核对起算余额或补充收入。':'',
-      t.paid?'累计已缴保费 '+yuan(t.paid)+'，仅供参考。':'',
-      !data.value&&t.paid?'未填保单现金价值，年金未计入资产。':'',
+      !t.policy.actual&&t.paid?'总资产含按已缴保费估算的年金。':'',
       !data.home&&data.mortgage?'已扣房贷，未计房产估值。':''
     ].join(' ');
   }
@@ -144,6 +159,8 @@ export async function setupAssets(read,save,getTx){
     for(const k of ['rate','payment','day'])form.elements[k].value=data?.[k]||'';
     date.max=today();
     date.value=data?.date||date.max;
+    el('premiumStart').max=date.max;
+    el('premiumStart').value=data?.premiumStart||date.value;
     for(const k of Object.keys(fields)) form.elements[k].value=data?.[k]||'';
     form.hidden=false;
     status.textContent='';
@@ -153,6 +170,8 @@ export async function setupAssets(read,save,getTx){
   function draft(){
     const next={format:'yuliang-assets-1',...Object.fromEntries(new FormData(form))};
     for(const k of ['syncMarket','linkCash','autoLoan'])next[k]=el(k).checked;
+    const keepPremium=editing&&(editing.premiumStart||editing.date)===next.premiumStart&&editing.paid===next.paid;
+    next.premiumOffset=keepPremium&&editing.premiumOffset||premiums(getTx(),next.premiumStart,next.premiumStart);
     if(next.linkCash){
       const keep=editing?.linkCash&&editing.date===next.date&&editing.cash===next.cash;
       next.offset=keep&&Number.isSafeInteger(editing.offset)?editing.offset:spending(getTx(),next.date,next.date);
@@ -196,6 +215,11 @@ export async function setupAssets(read,save,getTx){
     a.download='余量资产-'+current.date+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   };
+  if(current&&!current.premiumOffset){
+    const start=current.premiumStart||current.date;
+    current={...current,premiumStart:start,premiumOffset:premiums(getTx(),start,start)};
+    await save('assetSnapshot',current);
+  }
   if(current&&current.linkCash===undefined){
     current={...current,linkCash:true,offset:spending(getTx(),current.date,current.date)};
     await save('assetSnapshot',current);

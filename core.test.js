@@ -15,8 +15,8 @@ const sample = {
 };
 test('资产折算至分，负债仅从净资产扣除，保费不重复计入',()=>{
   const t=calculate(sample);
-  assert.equal(t.total,12202);
-  assert.equal(t.net,-9798);
+  assert.equal(t.total,36202);
+  assert.equal(t.net,14202);
   assert.equal(calculate({...sample,value:'80',home:'1000'}).net,98202);
 });
 test('拒绝缺少汇率、负金额、无效日期和账本文件',()=>{

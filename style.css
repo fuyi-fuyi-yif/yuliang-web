@@ -31,7 +31,7 @@ nav button:last-child{flex:1.6}
 #assetLoans b{color:#984831}
 .asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .asset-grid label{margin:0;display:flex;flex-direction:column;justify-content:flex-end}
-#assetDate{min-width:0;max-width:100%;appearance:none}
+#assetDate,#premiumStart{min-width:0;max-width:100%;appearance:none}
 #assetPreview{background:#e9f3eb;border-radius:12px;padding:12px}
 #assetNotes:empty,#assetStatus:empty{display:none}
 #quotes small{display:block}
