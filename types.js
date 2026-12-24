@@ -18,7 +18,6 @@ const families={
 const aliases=new Map(Object.entries(families).flatMap(([id,items])=>items.map(item=>[item,id])));
 export const typeOf=id=>aliases.get(id)??id;
 export function matches(t,key,sub=""){
-  if(key===':insurance'&&sub===':other')return coverType(t)==='其他保险';
   if(key===':insurance'&&sub==='criticalIllness')return coverType(t)==='重疾险';
   if(sub&&sub!==t.category)return false;
   if(key===':insurance')return insurancePayment(t);

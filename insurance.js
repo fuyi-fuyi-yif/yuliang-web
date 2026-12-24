@@ -39,7 +39,7 @@ export function coverType(t){
   if(/检查|体检/.test(name))return '';
   if(t.category==='pension'&&/保险|保费/.test(name))return '减税保险';
   if(t.category==='premiumMedical')return '医疗险';
-  if(t.category==='criticalIllness')return /重疾|重大疾病/.test(name)?'重疾险':'其他保险';
+  if(t.category==='criticalIllness')return '重疾险';
   return '';
 }
 export function insurancePayment(t){

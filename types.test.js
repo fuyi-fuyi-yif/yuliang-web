@@ -12,14 +12,14 @@ test('衣物大类汇总历史预算和新增支出，不修改细项',()=>{
   assert(matches({category:'summer'},'clothes'));
   assert(!matches({category:'summer'},'clothes','shoes'));
 });
-test('保险年金过滤按实际缴费识别，排除体检并区分其他保险',()=>{
+test('保险年金过滤按实际缴费识别，排除体检且按重疾分类识别旧记录',()=>{
   const key=':insurance';
   assert(matches({category:'annuityAIA'},key));
   assert(matches({category:'pension',merchant:'减税保险'},key,'pension'));
   assert(!matches({category:'premiumMedical',merchant:'保险前检查'},key));
-  const other={category:'criticalIllness',merchant:'保险'};
-  assert(matches(other,key,':other'));
-  assert(!matches(other,key,'criticalIllness'));
+  const critical={category:'criticalIllness',merchant:'保险'};
+  assert(matches(critical,key,'criticalIllness'));
+  assert(!matches({...critical,merchant:'重疾险体检'},key,'criticalIllness'));
 });
 test('二级分类和证券快捷入口均可回填',()=>{
   for(const id of ['cmbBuy','annuity','premiumMedical','shoes','gas','taobao','weekday']){

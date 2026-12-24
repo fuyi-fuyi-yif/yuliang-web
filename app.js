@@ -32,7 +32,7 @@ function populateSub(select,key,year,value='',filter=false){
     return;
   }
   const items=subOptions(state.plans[year]?.categories??[],key);
-  if(filter&&key===':insurance')items.push({id:'pension',name:'减税保险'},{id:':other',name:'其他保险'});
+  if(filter&&key===':insurance')items.push({id:'pension',name:'减税保险'});
   const required=!filter&&Object.hasOwn(sections,key);
   select.replaceChildren(new Option(filter?'全部细项':required?'请选择细项':'不细分',''),
     ...items.map(c=>new Option(c.name,c.id)));

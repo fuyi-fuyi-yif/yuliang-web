@@ -76,7 +76,7 @@ test('保障险逐项展示，不混入年金或将体检和个人养老金计�
    ['premiumMedical','医疗保险'],['premiumMedical','保险前检查'],['criticalIllness','重疾'],
    ['criticalIllness','保险'],['pension','减税保险'],['pension','个人养老金'],['annuity','年金']
  ].map(([category,merchant],i)=>({...entry(String(i),category,100),merchant}));
- assert.deepEqual(coverageTotals(tx,'2025'),[['医疗险',100],['重疾险',100],['其他保险',100],['减税保险',100]]);
+ assert.deepEqual(coverageTotals(tx,'2025'),[['医疗险',100],['重疾险',200],['减税保险',100]]);
  assert.equal(tx.filter(insurancePayment).length,5);
  assert.equal(insurance(opening(),tx,end).paid,15100);
 });
