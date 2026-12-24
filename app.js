@@ -87,8 +87,7 @@ if(listMonth!==month){
   listMonth=month;
   selectedDay=cat?'':month===today().slice(0,7)?today():results[0]?.date||month+'-01';
 }
-$('#insuranceFilter').setAttribute('aria-pressed',String(cat===':insurance'));
-const visible=calendar(month,results,selectedDay,cat===':insurance');
+const visible=calendar(month,results,selectedDay);
 $('#transactions').innerHTML=visible.map(t=>{const head=!selectedDay&&t.date!==date?`<div class="datehead">${esc(t.date)}</div>`:'';date=t.date;return head+`<div class="tx ${t.kind}" role="button" tabindex="0" data-id="${esc(t.id)}">${badge(t.category)}<div><strong>${esc(t.merchant)}</strong>${t.category==='cmbFunding'&&t.settledShares?'<div class="tradeDetail">买入招商银行 '+esc(t.settledShares)+' 股</div>':t.category==='cmbBuy'?'<div class="tradeDetail">买入 '+esc(t.shares)+' 股</div>':''}<small>${esc(coverType(t)||policies[t.category]||p?.categories.find(c=>c.id===t.category)?.name||defaults[t.category]||'自由消费')} ${t.note?' · '+esc(t.note):''}</small></div><div class="amount">${t.kind==='refund'?'-':''}¥${money(t.amount)}<small>${{expense:'支出',refund:'退款',transfer:'转账'}[t.kind]}</small></div></div>`;}).join('')||'<p class="empty">暂无匹配记录</p>';}
 function tradeForm(){
   const f=$('#entry').elements,key=f.subType.value||f.category.value,buy=key==='cmbBuy',trade=Object.hasOwn(trading,key);
@@ -132,11 +131,7 @@ $('#toggleRows').onclick=e=>{
   e.target.textContent=spentOnly?'全部分类':'只看已发生';
   render();
 };
-$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab);};$('#month').onchange=()=>{if($('#month').value)render();};$('#insuranceFilter').onclick=()=>{
-  const filter=$('#filter');
-  filterBy(filter.value===':insurance'?'':':insurance');
-};
-$('#filter').onchange=e=>filterBy(e.target.value);
+$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab);};$('#month').onchange=()=>{if($('#month').value)render();};$('#filter').onchange=e=>filterBy(e.target.value);
 $('#subFilter').onchange=()=>selectDate('');
 $('#days').onclick=e=>{
   const b=e.target.closest('button[data-date]');

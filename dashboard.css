@@ -94,7 +94,6 @@ article>h2{margin-bottom:12px}
 #days i{height:5px;display:flex;gap:3px}
 .legend{justify-content:center;gap:10px;font-size:11px;color:#60736a;margin:14px 0 0;flex-wrap:wrap}
 em{display:inline-block;width:6px;height:6px;border-radius:50%;background:#90af9d}
-em.gold{background:#eda641}
 em.blue{background:#639ade}
 .legend em{margin-right:4px;vertical-align:middle}
 #dayPanel .section-title{margin-bottom:4px;flex-wrap:wrap}
