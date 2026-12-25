@@ -15,16 +15,27 @@
 <div class="overview-info"><span id="monthlyFunding" hidden></span><span id="refund"></span><span id="available"></span></div>
 <article id="activity"><div class="section-title"><h2>每日消费</h2><small id="peak"></small></div>
 <div id="daily"></div><div class="axis"><span>1日</span><span>8日</span><span>15日</span><span>22日</span><span id="lastDay"></span></div></article>
-<div class="section-title"><h2>本月分类</h2><button id="toggleRows">只看已发生</button></div>
+<div id="overviewTabs" role="tablist" aria-label="概览分类">
+  <button type="button" role="tab" id="dailyTab" aria-selected="true" aria-controls="dailyPanel">日常开销</button>
+  <button type="button" role="tab" id="loanTab" aria-selected="false" tabindex="-1" aria-controls="loanPanel">公积金贷款</button>
+  <button type="button" role="tab" id="yearTab" aria-selected="false" tabindex="-1" aria-controls="yearPanel">年度缴费</button>
+</div>
+<div role="tabpanel" id="loanPanel" aria-labelledby="loanTab" hidden>
 <article id="mortgageStatus" hidden></article>
+<p id="loanEmpty" class="empty" hidden>本月没有房贷计划</p>
+</div>
+<div role="tabpanel" id="yearPanel" aria-labelledby="yearTab" hidden>
+<p id="yearEmpty" class="empty" hidden></p>
 <article id="annualPayments" hidden>
   <div class="section-title"><h3 id="annualYear">年度缴费</h3><small id="annualCount"></small></div>
   <div id="annualLines"></div>
   <div id="annualDetail" role="status" hidden></div>
   <div class="payLegend"><span>实心已缴</span><span>空心未见缴费</span><span>点按看详情</span></div>
 </article>
-<h3 class="dailyHeading">日常开支</h3>
-<div id="categories"></div><p id="empty" class="empty"></p></section><section id="list" hidden><div class="filters"><select id="filter" aria-label="按类型筛选"></select><select id="subFilter" aria-label="按细项筛选" hidden></select></div><article class="calendar">
+</div>
+<div role="tabpanel" id="dailyPanel" aria-labelledby="dailyTab">
+<div class="section-title"><h3 class="dailyHeading">本月分类</h3><button id="toggleRows">只看已发生</button></div>
+<div id="categories"></div><p id="empty" class="empty"></p></div></section><section id="list" hidden><div class="filters"><select id="filter" aria-label="按类型筛选"></select><select id="subFilter" aria-label="按细项筛选" hidden></select></div><article class="calendar">
   <div class="section-title"><h2>消费日历</h2><button id="allDays">查看全月</button></div>
   <div class="weekdays"><b>一</b><b>二</b><b>三</b><b>四</b><b>五</b><b>六</b><b>日</b></div>
   <div id="days"></div>

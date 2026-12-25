@@ -69,7 +69,10 @@ function tab(id){
 $('.monthbar').hidden=id==='assets';document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==id);document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.tab===id));}
 function renderObligations(annual,loan,year){
   const payment=$('#mortgageStatus');
-  payment.hidden=!loan||(spentOnly&&!loan.recorded&&!loan.confirmed);
+  payment.hidden=!loan;
+  $('#loanEmpty').hidden=!!loan;
+  $('#yearEmpty').hidden=!!annual.length;
+  $('#yearEmpty').textContent=year+' 年暂无年度缴费项目';
   if(loan){
     const paid=loan.confirmed||(loan.paid>0&&loan.paid>=loan.budget);
     payment.innerHTML='<span>公积金贷款<small>按月还款</small></span><b>'+
@@ -218,6 +221,45 @@ for(const b of document.querySelectorAll('nav button')){
   b.insertAdjacentHTML('afterbegin',icon(b.dataset.tab));
   b.setAttribute('aria-pressed',String(b.classList.contains('active')));
 }
+const tabs=[...$('#overviewTabs').children];
+function chooseOverviewTab(tab){
+  for(const item of tabs){
+    const active=item===tab;
+    item.setAttribute('aria-selected',String(active));
+    item.tabIndex=active?0:-1;
+    document.getElementById(item.getAttribute('aria-controls')).hidden=!active;
+  }
+}
+tabs.forEach((button,index)=>{
+  button.onclick=()=>chooseOverviewTab(button);
+  button.onkeydown=e=>{
+    const next={Home:0,End:tabs.length-1,ArrowRight:(index+1)%tabs.length,ArrowLeft:(index+tabs.length-1)%tabs.length}[e.key];
+    if(next===undefined)return;
+    e.preventDefault();
+    chooseOverviewTab(tabs[next]);
+    tabs[next].focus();
+  };
+});
+// 仅跟随当前月，不打断用户查历史或编辑记录。
+let lastMonth=today().slice(0,7),monthTimer;
+function checkMonth(){
+  const current=today().slice(0,7);
+  if(current!==lastMonth&&!busy&&!document.querySelector('dialog[open]')){
+    const follow=$('#month').value===lastMonth;
+    lastMonth=current;
+    if(follow)$('#month').value=current;
+    render();
+    updateAssets?.();
+  }
+  clearTimeout(monthTimer);
+  const [year,month]=current.split('-').map(Number);
+  const next=Date.UTC(year,month,1)-8*3600000;
+  monthTimer=setTimeout(checkMonth,Math.max(1000,Math.min(86400000,next-Date.now()+100)));
+}
+window.addEventListener('pageshow',checkMonth);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMonth();});
+for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',checkMonth);
+checkMonth();
 function jump(delta){
   const input=$('#month');
   const d=new Date((input.value||today().slice(0,7))+'-01T00:00:00Z');

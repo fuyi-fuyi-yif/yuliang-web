@@ -51,7 +51,13 @@ export function setupBudget(container,getState,getYear,commit){
     label.textContent=text;
     input.inputMode='decimal';
     input.value=input.defaultValue=String(value/100);
-    label.append(input);
+    const box=document.createElement('span'),prefix=document.createElement('span'),amount=document.createElement('span');
+    box.className='budgetAmount';
+    prefix.textContent='¥';
+    amount.className='formattedAmount';
+    for(const node of [prefix,amount])node.setAttribute('aria-hidden','true');
+    box.append(prefix,input,amount);
+    label.append(box);
     parent.append(label);
     return input;
   }
@@ -97,7 +103,9 @@ export function setupBudget(container,getState,getYear,commit){
     let invalid=false;
     for(const input of form.querySelectorAll('input')){
       let bad=false;
-      try{ cents(input.value.trim()); }catch{ bad=true;invalid=true; }
+      try{
+        input.nextElementSibling.textContent=money(cents(input.value.trim()));
+      }catch{ bad=true;invalid=true; }
       input.setAttribute('aria-invalid',String(bad));
     }
     for(const part of list.children){

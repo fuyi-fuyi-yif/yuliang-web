@@ -183,7 +183,12 @@ body:has(#backupDialog[open]){overflow:hidden}
 #mortgageStatus{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
 #mortgageStatus b{color:#157052}
 #annualPayments h3,.dailyHeading{font-size:16px;margin:0}
-.dailyHeading{margin-top:20px}
+#overviewTabs{display:grid;grid-template-columns:1fr 1.14fr 1fr;gap:3px;margin:14px 0 10px;padding:4px;border-radius:15px;background:#e3ebe6}
+#overviewTabs button{border:0;background:none;color:#456357;font-weight:500;font-size:14px;min-height:42px;padding:6px 0;white-space:nowrap}
+#overviewTabs [aria-selected=true]{background:var(--pine);color:#fff;font-weight:650;box-shadow:0 2px 4px #143e3221}
+#dailyPanel>.section-title{margin:12px 2px 6px}
+@media(max-width:360px){#overviewTabs button{font-size:13px}}
+@media(min-width:820px){#overviewTabs{margin-bottom:0}#dailyPanel>.section-title{margin-top:0}}
 #annualPayments small,#mortgageStatus small,.payLegend{font-size:12px;color:#63796e}
 #mortgageStatus small{display:block;margin-top:3px;font-size:11px}
 #annualLines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 9px}

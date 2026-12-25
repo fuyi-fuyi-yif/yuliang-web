@@ -34,7 +34,7 @@ export function splitCategories(state,month,rows){
   const schedule=state.mortgageSchedule;
   const due=schedule&&month>=schedule.from&&Number.isSafeInteger(schedule.amount)&&schedule.amount>0
     ?schedule.amount:Math.round((mortgage?.annual||0)/12);
-  const loan=mortgage||recorded.length||payment?{
+  const loan=mortgage||recorded.length||payment||due>0?{
     paid:payment??sum(recorded),recorded:recorded.length>0,
     budget:due,confirmed:payment!==null
   }:null;
@@ -47,7 +47,9 @@ export function splitCategories(state,month,rows){
     complete:year==='2026'&&!!state.remainingPlan?.pensionPaidThroughYear
   });
   const tax=feeEntries(state,year,'tax');
-  if(tax.length)annual.push({id:'tax',name:'减税保险',budget:0,paid:sum(tax),monthly:sum(tax.filter(t=>t.date.startsWith(month)))});
+  const taxBudget=plan?.categories.find(c=>c.id==='taxInsurance')?.annual||0;
+  const priorTax=feeEntries(state,String(Number(year)-1),'tax');
+  if(tax.length||taxBudget||plan&&sum(priorTax)>0)annual.push({id:'tax',name:'减税保险',budget:taxBudget,paid:sum(tax),monthly:sum(tax.filter(t=>t.date.startsWith(month)))});
   for(const row of annual){
     // 用户只确认已缴时不补金额。有实际流水则优先显示净额，包括全额退款。
     if(feeEntries(state,year,row.id).length){

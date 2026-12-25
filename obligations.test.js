@@ -67,3 +67,13 @@ test('年度方块按真实流水更新，退款抵销，删除后回到原先�
   book.transactions=[];
   assert.ok(row().complete);
 });
+
+test('次年延续房贷计划及减税保险入口，不预填金额和缴费记录',()=>{
+  const next=splitCategories({...state,plans:{2027:{categories:[]}}},'2027-01',[]);
+  assert.equal(next.loan.budget,2400);
+  assert.equal(next.loan.paid,0);
+  const tax=next.annual.find(row=>row.id==='tax');
+  assert.equal(tax.paid,0);
+  assert.equal(tax.budget,0);
+  assert.equal(tax.monthly,0);
+});
