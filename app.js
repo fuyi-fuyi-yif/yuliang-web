@@ -1,4 +1,4 @@
-import {setupBudget} from './budget.js';
+import {setupBudget,currencyField,formatCurrencyField} from './budget.js';
 import {splitCategories,paymentStatus,feeEntries} from './obligations.js';
 import {calendar} from './calendar.js';
 import {icon,badge,dashboard} from './dashboard.js';
@@ -202,8 +202,14 @@ function tradeForm(){
   $('#tradeHint').textContent=buy?'历史买入记录，金额含费用。':'历史转入记录，单独统计，不占生活预算。';
   previewTrade();
 }
+const entryPrices=[$('#entry').elements.amount,$('#entry').elements.unitPrice];
+for(const input of entryPrices){
+  const label=input.parentElement;
+  label.append(currencyField(input));
+  input.addEventListener('input',()=>formatCurrencyField(input,true));
+}
 $('#entry').addEventListener('input',previewTrade);
-function openEntry(id,category="free",month=""){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:month?(today().startsWith(month)?today():month+'-01'):!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';f.elements.unitPrice.value=t.unitPrice?t.unitPrice/100:'';setEntryType(coverType(t)==='减税保险'?'taxInsurance':t.category);if(month&&!today().startsWith(month))f.elements.date.value='';$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';$('#editor').showModal();fitEditor();f.scrollTop=0;}
+function openEntry(id,category="free",month=""){editing=state.transactions.find(t=>t.id===id)??null;const f=$('#entry');f.reset();f.elements.kind.disabled=false;const t=editing??{date:month?(today().startsWith(month)?today():month+'-01'):!$('#list').hidden&&selectedDay?selectedDay:today(),amount:'',merchant:'',note:'',kind:'expense',category};f.elements.date.value=t.date;f.elements.category.innerHTML=catOptions(t.date.slice(0,4));for(const k of ['note','kind'])f.elements[k].value=t[k]??'';f.elements.amount.value=t.amount?t.amount/100:'';f.elements.shares.value=t.shares||'';f.elements.unitPrice.value=t.unitPrice?t.unitPrice/100:'';setEntryType(coverType(t)==='减税保险'?'taxInsurance':t.category);if(month&&!today().startsWith(month))f.elements.date.value='';$('#editorTitle').textContent=editing?'编辑记录':'记一笔';$('#delete').hidden=!editing;$('#entryError').textContent='';entryPrices.forEach(input=>formatCurrencyField(input,true));$('#editor').showModal();fitEditor();f.scrollTop=0;}
 function fitEditor(){
   const dialog=$('#editor'),view=window.visualViewport;
   if(!dialog.open||!view)return;
@@ -211,7 +217,9 @@ function fitEditor(){
   dialog.style.setProperty('--view-top',view.offsetTop+'px');
   const active=document.activeElement;
   if(dialog.contains(active)&&active.matches('input,select')){
-    requestAnimationFrame(()=>active.scrollIntoView({block:'nearest'}));
+    requestAnimationFrame(()=>{
+      if(dialog.open&&active===document.activeElement)active.scrollIntoView({block:'nearest'});
+    });
   }
 }
 window.visualViewport?.addEventListener('resize',fitEditor);

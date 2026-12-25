@@ -29,6 +29,30 @@ const groups=[
   ['其他项目',[]]
 ];
 
+// 金额的千分位仅用于展示，原始输入始终用于校验和保存。
+export function currencyField(input){
+  const box=document.createElement('span'),prefix=document.createElement('span'),amount=document.createElement('span');
+  box.className='budgetAmount';
+  prefix.textContent='¥';
+  amount.className='formattedAmount';
+  for(const node of [prefix,amount])node.setAttribute('aria-hidden','true');
+  box.append(prefix,input,amount);
+  return box;
+}
+
+export function formatCurrencyField(input,allowEmpty=false){
+  const raw=input.value.trim(),output=input.nextElementSibling;
+  output.textContent='';
+  input.removeAttribute('aria-invalid');
+  if(!raw&&allowEmpty)return;
+  try{
+    output.textContent=money(cents(raw));
+    input.setAttribute('aria-invalid','false');
+  }catch{
+    input.setAttribute('aria-invalid','true');
+  }
+}
+
 export function setupBudget(container,getState,getYear,commit){
   container.innerHTML=`
     <form class="budgetEditor" novalidate autocomplete="off">
@@ -51,13 +75,7 @@ export function setupBudget(container,getState,getYear,commit){
     label.textContent=text;
     input.inputMode='decimal';
     input.value=input.defaultValue=String(value/100);
-    const box=document.createElement('span'),prefix=document.createElement('span'),amount=document.createElement('span');
-    box.className='budgetAmount';
-    prefix.textContent='¥';
-    amount.className='formattedAmount';
-    for(const node of [prefix,amount])node.setAttribute('aria-hidden','true');
-    box.append(prefix,input,amount);
-    label.append(box);
+    label.append(currencyField(input));
     parent.append(label);
     return input;
   }
@@ -102,11 +120,8 @@ export function setupBudget(container,getState,getYear,commit){
   function preview(){
     let invalid=false;
     for(const input of form.querySelectorAll('input')){
-      let bad=false;
-      try{
-        input.nextElementSibling.textContent=money(cents(input.value.trim()));
-      }catch{ bad=true;invalid=true; }
-      input.setAttribute('aria-invalid',String(bad));
+      formatCurrencyField(input);
+      if(input.getAttribute('aria-invalid')==='true')invalid=true;
     }
     for(const part of list.children){
       const inputs=[...part.querySelectorAll('input')];
