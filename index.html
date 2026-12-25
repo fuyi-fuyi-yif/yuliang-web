@@ -72,11 +72,37 @@
 <dialog id="backupDialog" aria-labelledby="backupTitle">
 <div class="section-title"><h2 id="backupTitle">余量</h2><button id="closeBackup" autofocus>关闭</button></div>
 <div class="settingsTabs" role="group" aria-label="余量设置">
-  <button id="cloudTab" type="button" aria-pressed="true" aria-controls="settings">GitHub 备份与恢复</button>
+  <button id="cloudTab" type="button" aria-pressed="true" aria-controls="settings">备份与恢复</button>
   <button id="budgetTab" type="button" aria-pressed="false" aria-controls="budgetPanel">年度预算</button>
 </div>
 <div id="budgetPanel" hidden></div>
 <div id="backupMessage" role="status"></div>
-<div id="settings"><article><p>备份将流水和预算上传到私有仓库，不覆盖资产快照。恢复会同时读取账本与资产快照。</p><details><summary>如何获取授权码</summary><p>打开 <a href="https://github.com/settings/personal-access-tokens/new?name=YuLiang&amp;target_name=fuyi-fuyi-yif&amp;contents=write" target="_blank" rel="noopener noreferrer">GitHub 授权码设置</a>，选择 Only select repositories，仅勾选 yuliang-ledger-backup。将 Contents 设为 Read and write，生成后粘贴到下方。</p></details><label>GitHub 授权码<input id="cloudToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="hint">授权码保存在当前设备的网站数据中。请勿把授权码发到聊天里；共用设备可点击清除。</p><div class="actions"><button id="cloudBackup">备份到 GitHub</button><button id="cloudRestore">从 GitHub 恢复</button><button id="cloudClearToken">清除授权码</button></div><p id="cloudTime" class="hint"></p><p id="cloudStatus" role="status"></p></article></div></dialog>
+<div id="settings">
+  <article>
+    <div class="cloudHeading"><strong>GitHub 私有仓库</strong></div>
+    <p id="cloudTime"></p>
+    <div class="cloudActions">
+      <button id="cloudBackup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>备份</button>
+      <button id="cloudRestore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>恢复</button>
+    </div>
+    <p class="cloudHint">备份流水和预算，恢复时一并读取资产快照。</p>
+    <p id="cloudStatus" role="status"></p>
+    <details id="tokenPanel">
+      <summary>GitHub 授权码<small id="tokenState">读取中</small></summary>
+      <div class="tokenField">
+        <input id="cloudToken" type="password" aria-label="GitHub 授权码" placeholder="粘贴授权码" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" disabled>
+        <button id="tokenReveal" type="button" aria-pressed="false">显示</button>
+      </div>
+      <div class="tokenActions">
+        <button id="cloudClearToken" hidden>清除</button>
+        <button id="tokenCancel" hidden>取消</button>
+        <button class="primary" id="tokenEdit" hidden>修改</button>
+        <button class="primary" id="tokenSave" hidden>保存</button>
+      </div>
+      <p class="cloudHint">授权码仅保存在当前设备。请勿分享。</p>
+      <details><summary>如何获取授权码</summary><p>打开 <a href="https://github.com/settings/personal-access-tokens/new?name=YuLiang&amp;target_name=fuyi-fuyi-yif&amp;contents=write" target="_blank" rel="noopener noreferrer">GitHub 授权码设置</a>，选择 Only select repositories，仅勾选 yuliang-ledger-backup。将 Contents 设为 Read and write，生成后粘贴到输入框并保存。</p></details>
+    </details>
+  </article>
+</div></dialog>
 <details id="desktopBudget"><summary>年度预算</summary><article><h2>年度预算 <span id="year"></span></h2><form id="budget"><label>年收入（元）<input name="income" inputmode="decimal" required></label><label>现金储蓄目标（元，不含年金）<input name="savings" inputmode="decimal" required></label><p id="savingsBreakdown" class="hint"></p><div id="budgetItems"></div><button type="button" id="newCategory">＋ 增加分类</button><button class="primary">保存预算</button></form><p class="hint">保留原账本分类与预算。2026 年 11–12 月有独立年底计划时，优先使用该计划。</p><form id="remaining" hidden><h3>2026 年底专项计划</h3><div id="remainingItems"></div><label><input type="checkbox" id="pension">养老金已缴至年底</label><button>保存年底计划</button></form></article></details><footer>余量 · 本地账本</footer></main><dialog id="editor" aria-labelledby="editorTitle"><form id="entry" autocomplete="off"><div class="section-title"><h2 id="editorTitle">记一笔</h2><button type="button" id="close">关闭</button></div><strong hidden id="tradeName"></strong><label class="amount-field"><span id="amountLabel">金额（元）</span><input name="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" autocorrect="off" spellcheck="false" required></label><div class="entryPair"><label>类型<select name="kind"><option value="expense">支出</option><option value="refund">退款</option><option value="transfer">转账（不计支出）</option></select></label><label>分类<select name="category" required></select></label></div><label hidden>细项<select name="subType"></select></label><label>日期<input name="date" type="date" required></label><label hidden id="tradePrice">股票单价（元 / 股）<input name="unitPrice" inputmode="decimal" placeholder="0.00"></label><label hidden id="tradeShares">本次买入股数<input name="shares" inputmode="numeric" maxlength="9"></label>
 <p class="hint" id="tradeHint" hidden></p><label>备注<input name="note" placeholder="选填"></label><div class="actions"><button type="button" id="delete" class="danger">删除记录</button><button class="primary" id="save">保存</button></div><p id="entryError" role="alert"></p></form></dialog><script type="module" src="app.js"></script></body></html>

@@ -203,9 +203,31 @@ body:has(#backupDialog[open]){overflow:hidden}
 @media(max-width:390px){#annualPayments,#mortgageStatus{padding:12px 9px}#annualLines button{font-size:12px;gap:4px;padding:5px}}
 @media(max-width:345px){#annualLines{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:650px){#annualLines{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.settingsTabs{display:grid;grid-template-columns:1.3fr 1fr;background:#e1ebe4;gap:4px;padding:4px;border-radius:14px;margin-bottom:10px}
+.settingsTabs{display:grid;grid-template-columns:1fr 1fr;background:#e1ebe4;gap:4px;padding:4px;border-radius:14px;margin-bottom:10px}
 .settingsTabs button{font-size:14px;min-height:40px;padding:6px 2px;background:transparent;border:none}
 .settingsTabs [aria-pressed=true]{background:white;color:var(--pine);font-weight:650;box-shadow:0 1px 3px #153a3114}
 #annualDetail:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
 #annualDetail button{font-size:13px;background:#e2f2e9;color:var(--pine);padding:8px 10px}
 #annualDetail .feeRecord{grid-column:1/-1;text-align:left;border:none;background:#f4f7f5}
+
+#settings .cloudHeading{font-size:16px;letter-spacing:.1px}
+#settings #cloudTime,#settings .cloudHint{font-size:12px;line-height:1.6;color:#61796e;margin:5px 0 0}
+.cloudActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
+.cloudActions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:9px;color:var(--pine);background:#e9f4ee;border:0;font-size:15px;font-weight:600}
+.cloudActions svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#settings #cloudStatus:not(:empty){font-size:13px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:#eff5f1;overflow-wrap:anywhere}
+#tokenPanel{margin-top:16px;border-top:1px solid var(--line)}
+#tokenPanel>summary{-webkit-tap-highlight-color:transparent;user-select:none;display:flex;align-items:center;gap:9px;list-style:none;font-weight:550;min-height:46px;padding-top:9px}
+#tokenPanel>summary::-webkit-details-marker{display:none}
+#tokenPanel>summary:after{content:'';width:7px;height:7px;border:solid #58796a;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 4px 0}
+#tokenPanel[open]>summary:after{transform:rotate(225deg);margin-top:7px}
+#tokenState{margin-left:auto;color:#426957;font-size:12px;font-weight:400}
+.tokenField{display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;background:#f1f6f3;border:1px solid #e0ebe4;border-radius:12px;margin:9px 0 10px}
+.tokenField:focus-within{background:white;border-color:#248064;box-shadow:0 0 0 3px #1980611c}
+#cloudToken{min-width:0;flex:1;width:0;font-size:16px;margin:0;border:0;padding:0;background:none;outline:none;color:#143e30;caret-color:#157759}
+#tokenReveal{background:none;border:0;color:var(--pine);font-size:13px;padding:9px;min-height:42px}
+.tokenActions{display:flex;justify-content:flex-end;gap:8px}
+.tokenActions button{padding:9px 20px;min-height:40px;font-size:14px}
+#cloudClearToken{margin-right:auto;color:#9b402c;border:0;padding-left:0}
+#tokenPanel details{margin-top:10px;color:var(--pine);font-size:13px;overflow-wrap:anywhere}
+#tokenPanel details summary{font-size:13px}

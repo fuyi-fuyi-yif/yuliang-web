@@ -45,21 +45,85 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
   let pending = false;
 
   function showTime(time) {
-    el('cloudTime').textContent = time ? '本机最近备份时间 ' + new Date(time).toLocaleString('zh-CN') : '本机尚无备份时间记录';
+    el('cloudTime').textContent = time ? '上次备份 · ' + new Date(time).toLocaleString('zh-CN') : '本机暂无备份记录';
   }
   readMeta('githubBackupTime').then(showTime).catch(() => showTime(null));
-  readMeta('githubToken').then(saved => { if (saved && !token.value) token.value = saved; })
-    .catch(() => { status.textContent = '无法读取已保存的授权码，请重新输入。'; });
-  token.addEventListener('change', async () => {
-    try {
-      await saveMeta('githubToken', token.value.trim());
-      status.textContent = token.value.trim() ? '授权码已保存到当前设备。' : '已清除当前设备的授权码。';
-    } catch { status.textContent = '授权码未能保存到当前设备。'; }
-  });
-  el('cloudClearToken').onclick = async () => {
-    token.value = '';
-    try { await saveMeta('githubToken', ''); status.textContent = '已清除当前设备的授权码。'; }
-    catch { status.textContent = '清除失败，请重试。'; }
+  const panel=el('tokenPanel'),reveal=el('tokenReveal');
+  let savedToken='',editing=false,writing=false,loading=true;
+  function mask(){
+    token.type='password';
+    reveal.textContent='显示';
+    reveal.setAttribute('aria-pressed','false');
+  }
+  function lock(){
+    const locked=loading||writing||pending;
+    for(const button of [...buttons,...panel.querySelectorAll('button')])button.disabled=locked;
+    token.disabled=locked;
+  }
+  function resetToken(){
+    editing=!savedToken;
+    mask();
+    token.readOnly=!editing;
+    token.value=panel.open?savedToken:'';
+    el('tokenState').textContent=loading?'读取中':savedToken?'已保存':'未设置';
+    el('tokenEdit').hidden=editing;
+    el('cloudClearToken').hidden=editing;
+    el('tokenSave').hidden=!editing;
+    el('tokenCancel').hidden=true;
+    lock();
+  }
+  lock();
+  readMeta('githubToken').then(saved=>{savedToken=typeof saved==='string'?saved.trim():'';})
+    .catch(()=>{status.textContent='授权码读取失败，请重新填写。';})
+    .finally(()=>{loading=false;resetToken();});
+  panel.ontoggle=()=>{
+    if(!panel.open){
+      panel.querySelector('details').open=false;
+      resetToken();
+    }else if(!editing)token.value=savedToken;
+  };
+  el('backupDialog').addEventListener('close',()=>{panel.open=false;resetToken();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)mask();});
+  reveal.onclick=()=>{
+    if(token.type==='text'){mask();return;}
+    token.type='text';
+    reveal.textContent='隐藏';
+    reveal.setAttribute('aria-pressed','true');
+  };
+  el('tokenEdit').onclick=()=>{
+    editing=true;
+    mask();
+    token.value='';
+    token.readOnly=false;
+    el('tokenEdit').hidden=el('cloudClearToken').hidden=true;
+    el('tokenSave').hidden=el('tokenCancel').hidden=false;
+    status.textContent='';
+    token.focus();
+  };
+  el('tokenCancel').onclick=resetToken;
+  async function storeToken(value){
+    if(loading||pending||writing)return;
+    writing=true;
+    lock();
+    try{
+      await saveMeta('githubToken',value);
+      savedToken=value;
+      resetToken();
+      status.textContent=value?'授权码已保存到本机。':'本机授权码已清除。';
+    }catch{status.textContent='保存失败，原授权码未更改。';}
+    finally{writing=false;lock();}
+  }
+  el('tokenSave').onclick=()=>{
+    const value=token.value.trim();
+    if(value)return storeToken(value);
+    status.textContent='请先填写授权码。';
+    token.focus();
+  };
+  token.onkeydown=e=>{
+    if(editing&&e.key==='Enter'){e.preventDefault();el('tokenSave').click();}
+  };
+  el('cloudClearToken').onclick=()=>{
+    if(confirm('清除本机授权码？下次备份或恢复时需要重新填写。'))return storeToken('');
   };
 
   async function api(path, options = {}) {
@@ -67,7 +131,7 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
       ...options, cache: 'no-store', redirect: 'error', credentials: 'omit',
       headers: {
         Accept: 'application/vnd.github+json',
-        Authorization: 'Bearer ' + token.value.trim(),
+        Authorization: 'Bearer ' + savedToken,
         ...(options.body ? {'Content-Type': 'application/json'} : {}),
         ...options.headers
       }
@@ -109,16 +173,16 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
   }
 
   async function run(backup) {
-    if (pending) return;
-    if (!token.value.trim()) {
-      status.textContent = '请先填写仅限账本仓库的授权码。';
+    if(pending||loading||writing)return;
+    if(!savedToken||editing){
+      panel.open=true;
+      status.textContent='请先保存授权码。';
       token.focus();
       return;
     }
-    try { await saveMeta('githubToken', token.value.trim()); }
-    catch { status.textContent = '授权码未能保存到当前设备。'; return; }
-    pending = true;
-    buttons.forEach(button => button.disabled = true);
+    mask();
+    pending=true;
+    lock();
     status.textContent = '正在核对私有仓库和账本…';
     try {
       const remote = await remoteLedger();
@@ -164,7 +228,7 @@ export function setupCloud({getLedger, restore, readMeta, saveMeta}) {
       status.textContent = error instanceof TypeError ? '连接未完成，请联网后重试并核对账本。' : error.message;
     } finally {
       pending = false;
-      buttons.forEach(button => button.disabled = false);
+      lock();
     }
   }
   buttons[0].onclick = () => run(true);

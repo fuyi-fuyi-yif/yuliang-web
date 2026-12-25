@@ -344,6 +344,7 @@ const openBudget=setupBudget($('#budgetPanel'),()=>state,()=>$('#month').value.s
 const canLeave=()=>$('#budgetPanel').hidden||openBudget.canLeave();
 function selectSettings(budget){
   if(!budget&&!canLeave())return;
+  if(budget)$('#tokenPanel').open=false;
   $('#settings').hidden=budget;
   $('#budgetPanel').hidden=!budget;
   $('#cloudTab').setAttribute('aria-pressed',String(!budget));
